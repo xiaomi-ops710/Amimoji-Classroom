@@ -1,0 +1,2137 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="crimson" data-mode="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AmiMoji ClassRoom — Material Design 3 Edition</title>
+  <meta name="description" content="AmiMoji ClassRoom — Material Design 3 ノート・手書き・PDF学習ワークスペース" />
+  <meta name="theme-color" content="#B5242B" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="AmiMoji" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+
+  <!-- Google Fonts (Noto Sans JP & Material Symbols Outlined) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN & M3 Token Binding -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Tailwind CSS カスタムテーマ設定（M3 CSS変数と連携）
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans JP"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            md: {
+              primary: 'var(--md-primary)',
+              'on-primary': 'var(--md-on-primary)',
+              'primary-container': 'var(--md-primary-container)',
+              'on-primary-container': 'var(--md-on-primary-container)',
+              secondary: 'var(--md-secondary)',
+              'on-secondary': 'var(--md-on-secondary)',
+              'secondary-container': 'var(--md-secondary-container)',
+              'on-secondary-container': 'var(--md-on-secondary-container)',
+              tertiary: 'var(--md-tertiary)',
+              'tertiary-container': 'var(--md-tertiary-container)',
+              surface: 'var(--md-surface)',
+              'surface-dim': 'var(--md-surface-dim)',
+              'surface-lowest': 'var(--md-surface-container-lowest)',
+              'surface-low': 'var(--md-surface-container-low)',
+              'surface-container': 'var(--md-surface-container)',
+              'surface-high': 'var(--md-surface-container-high)',
+              'surface-highest': 'var(--md-surface-container-highest)',
+              'on-surface': 'var(--md-on-surface)',
+              'on-surface-variant': 'var(--md-on-surface-variant)',
+              outline: 'var(--md-outline)',
+              'outline-variant': 'var(--md-outline-variant)',
+              error: 'var(--md-error)',
+              'error-container': 'var(--md-error-container)',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body class="h-screen w-screen overflow-hidden antialiased">
+
+  <!-- =========================================================================
+       アプリケーション・ルートシェル
+       Step 2 以降で HOME VIEW / EDITOR VIEW / MODALS が各スロットに差し込まれます。
+       ========================================================================= -->
+  <div id="app-root" class="relative h-full w-full flex flex-col bg-md-surface text-md-on-surface">
+
+    <!-- === SLOT: STEP 2 (HOME VIEW) === -->
+    <div id="home-view" class="h-full w-full flex flex-col overflow-hidden bg-md-surface text-md-on-surface">
+
+      <!-- 1. M3 Top App Bar（上部バー） -->
+      <header id="home-top-bar"
+              class="h-16 px-3 sm:px-4 flex items-center justify-between gap-2 flex-shrink-0 border-b z-30"
+              style="background-color: var(--md-surface-container); border-color: var(--md-outline-variant);">
+
+        <!-- 左側：ドロワー開閉ボタン ＋ ユーザープロフィール表示 -->
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+          <button id="btn-toggle-drawer"
+                  type="button"
+                  class="m3-icon-btn flex-shrink-0"
+                  title="サイドバーを開閉"
+                  aria-label="サイドバーを開閉">
+            <span class="material-symbols-outlined">menu_open</span>
+          </button>
+
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+                 style="background-color: var(--md-primary-container); color: var(--md-on-primary-container);">
+              伊
+            </div>
+            <div class="min-w-0">
+              <div id="home-user-profile" class="text-sm sm:text-base font-semibold truncate tracking-tight">
+                ゲストユーザー
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右側：クラウド同期・＋新規ノート・≡システムオプション・赤い角丸AmiMoJiアプリアイコン -->
+        <div class="flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
+          <button id="btn-cloud-sync"
+                  type="button"
+                  class="m3-icon-btn"
+                  title="クラウド同期"
+                  aria-label="クラウド同期">
+            <span id="icon-cloud-sync" class="material-symbols-outlined">cloud_sync</span>
+          </button>
+
+          <button id="btn-topbar-new-note"
+                  type="button"
+                  class="m3-icon-btn"
+                  title="新規ノート作成"
+                  aria-label="新規ノート作成">
+            <span class="material-symbols-outlined">add</span>
+          </button>
+
+          <!-- [v4.0] #btn-topbar-new-note の直後 -->
+          <button id="btn-topbar-import-pdf"
+                  type="button"
+                  class="m3-icon-btn"
+                  title="PDFを読み込む"
+                  aria-label="PDFを読み込む"
+                  data-v4-act="pdf-import">
+            <span class="material-symbols-outlined">picture_as_pdf</span>
+          </button>
+
+          <button id="btn-topbar-options"
+                  type="button"
+                  class="m3-icon-btn"
+                  title="システムオプション"
+                  aria-label="システムオプション">
+            <span class="material-symbols-outlined">menu</span>
+          </button>
+
+          <!-- 赤い角丸の AmiMoji アプリアイコン -->
+          <button id="btn-metamoji-brand"
+                  type="button"
+                  class="ml-1 w-9 h-9 rounded-xl flex items-center justify-center shadow-sm transition-transform active:scale-95 cursor-pointer border-0"
+                  style="background: linear-gradient(145deg, #C62828, #9E1B20);"
+                  title="AmiMoji ClassRoom — クリックでテーマ切替"
+                  aria-label="AmiMoji ClassRoom">
+            <svg viewBox="0 0 36 36" class="w-5 h-5" fill="none" aria-hidden="true">
+              <path d="M8.5 26.5C11.5 20 14.8 12.5 17.5 8.2C18.1 7.4 19 7.4 19.5 8.3C21.5 13 23.4 20 25.1 25.8C25.8 27.5 27.3 27.5 28.8 25.5"
+                    stroke="#FFFFFF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M7.5 20C13.2 17.8 20.4 16.4 28 16" stroke="#FFDAD8" stroke-width="1.9" stroke-linecap="round" />
+              <path d="M24.8 7.5L28.5 9.2L26.8 12.7" stroke="#FFDAD8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- ボディ領域（左サイドバー ＋ メインエリア） -->
+      <div class="relative flex-1 flex min-h-0 overflow-hidden">
+
+        <!-- モバイル用ドロワースクリム -->
+        <div id="home-drawer-scrim"
+             class="hidden fixed inset-0 top-16 z-30 transition-opacity"
+             style="background-color: var(--md-scrim);"></div>
+
+        <!-- 2. M3 Navigation Drawer（左サイドバー） -->
+        <aside id="home-drawer"
+               class="m3-drawer h-full flex flex-col overflow-hidden"
+               aria-label="ボックス階層ナビゲーション">
+          <div class="flex-1 overflow-y-auto px-3 py-3 space-y-0.5" id="sidebar-folder-tree">
+            <!-- JS により AppState.folders を再帰描画 -->
+          </div>
+
+          <!-- サイドバー下部ステータス -->
+          <div class="px-4 py-3 border-t flex items-center justify-between text-xs"
+               style="border-color: var(--md-outline-variant); color: var(--md-on-surface-variant);">
+            <span id="sidebar-class-label" class="font-medium truncate">マイクラス</span>
+            <button id="btn-sidebar-mode-toggle"
+                    type="button"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors"
+                    style="background-color: var(--md-surface-container-high); color: var(--md-on-surface);"
+                    title="ライト/ダークモード切替">
+              <span id="icon-sidebar-mode" class="material-symbols-outlined" style="font-size: 16px;">dark_mode</span>
+              <span id="label-sidebar-mode">ダーク</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- 3 & 4. メインエリア（ボックス表示 / カレンダー表示を切替） -->
+        <main class="relative flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-md-surface">
+
+          <!-- ========== 3. ボックス表示ビュー ========== -->
+          <section id="home-box-section" class="flex-1 flex flex-col min-h-0 overflow-hidden">
+
+            <!-- ボックス上部ヘッダー（アイコン・フォルダ名・ノート数） -->
+            <div class="px-4 sm:px-6 pt-4 pb-3 flex items-center justify-between gap-3 flex-shrink-0">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span id="box-header-icon"
+                      class="material-symbols-outlined filled flex-shrink-0"
+                      style="font-size: 26px; color: var(--md-primary);">inbox</span>
+                <h1 id="box-header-title" class="text-lg sm:text-xl font-bold truncate">マイボックス</h1>
+              </div>
+
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span id="box-note-count"
+                      class="text-xs sm:text-sm font-semibold px-3 py-1 rounded-full"
+                      style="background-color: var(--md-surface-container-high); color: var(--md-on-surface-variant);">
+                  ノート数 : 0
+                </span>
+              </div>
+            </div>
+
+            <!-- コントロールバー（グリッド/リスト切替、並び替え、検索、選択モード） -->
+            <div class="px-4 sm:px-6 pb-3 flex flex-wrap items-center justify-between gap-2.5 flex-shrink-0 border-b"
+                 style="border-color: var(--md-outline-variant);">
+
+              <div class="flex items-center gap-2 flex-wrap">
+                <!-- グリッド表示 / リスト表示 セグメントボタン -->
+                <div class="m3-segment" id="home-viewmode-segment" role="group" aria-label="表示形式切替">
+                  <button type="button" class="m3-segment-btn" data-view-mode="grid" title="グリッド表示">
+                    <span class="material-symbols-outlined">grid_view</span>
+                  </button>
+                  <button type="button" class="m3-segment-btn" data-view-mode="list" title="リスト表示">
+                    <span class="material-symbols-outlined">view_list</span>
+                  </button>
+                </div>
+
+                <!-- 並び替え＆検索 セグメント風アクション -->
+                <div class="relative flex items-center">
+                  <div class="m3-segment" role="group" aria-label="並び替えと検索">
+                    <button id="btn-sort-menu"
+                            type="button"
+                            class="m3-segment-btn"
+                            title="並び替え">
+                      <span class="material-symbols-outlined">swap_vert</span>
+                      <span id="label-current-sort" class="hidden sm:inline text-xs">更新新しい順</span>
+                    </button>
+                    <button id="btn-toggle-search"
+                            type="button"
+                            class="m3-segment-btn"
+                            title="ノートを検索">
+                      <span class="material-symbols-outlined">search</span>
+                    </button>
+                  </div>
+
+                  <!-- 並び替えドロップダウンメニュー -->
+                  <div id="sort-dropdown-menu" class="m3-menu hidden top-11 left-0">
+                    <button type="button" class="m3-menu-item" data-sort-key="updatedAt" data-sort-order="desc">
+                      <span class="material-symbols-outlined" style="font-size:18px;">schedule</span>
+                      更新新しい順
+                    </button>
+                    <button type="button" class="m3-menu-item" data-sort-key="updatedAt" data-sort-order="asc">
+                      <span class="material-symbols-outlined" style="font-size:18px;">history</span>
+                      更新古い順
+                    </button>
+                    <button type="button" class="m3-menu-item" data-sort-key="title" data-sort-order="asc">
+                      <span class="material-symbols-outlined" style="font-size:18px;">sort_by_alpha</span>
+                      名前順（A→Z / あ→ん）
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 右端：選択ボタン -->
+              <div class="flex items-center gap-2">
+                <button id="btn-toggle-select-mode"
+                        type="button"
+                        class="m3-btn m3-btn-outlined"
+                        style="height: 36px; padding: 0 18px; font-size: 13px;">
+                  選択
+                </button>
+              </div>
+            </div>
+
+            <!-- 折りたたみ検索バー（検索トグル ON 時に展開） -->
+            <div id="home-search-bar-wrap"
+                 class="hidden px-4 sm:px-6 py-2.5 border-b flex-shrink-0"
+                 style="background-color: var(--md-surface-container-low); border-color: var(--md-outline-variant);">
+              <div class="max-w-md flex items-center gap-2 px-3.5 h-10 rounded-full border"
+                   style="background-color: var(--md-surface-container-lowest); border-color: var(--md-outline);">
+                <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-on-surface-variant);">search</span>
+                <input id="home-search-input"
+                       type="text"
+                       placeholder="ノート名・本文・日付で検索..."
+                       class="flex-1 bg-transparent border-0 outline-none text-sm"
+                       style="color: var(--md-on-surface);" />
+                <button id="btn-clear-search"
+                        type="button"
+                        class="hidden w-6 h-6 rounded-full flex items-center justify-center hover:opacity-80"
+                        style="color: var(--md-on-surface-variant);"
+                        title="検索をクリア">
+                  <span class="material-symbols-outlined" style="font-size: 18px;">close</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- ノート一覧スクロールコンテナ -->
+            <div id="home-notes-scroll" class="flex-1 overflow-y-auto px-4 sm:px-6 py-5 pb-24">
+              <div id="home-notes-container">
+                <!-- JS によりグリッドまたはリストを描画 -->
+              </div>
+            </div>
+
+            <!-- 選択モード時：下部フローティングアクションバー（複製 / 削除 / キャンセル） -->
+            <div id="home-selection-bar"
+                 class="hidden fixed sm:absolute bottom-5 left-1/2 -translate-x-1/2 z-30">
+              <div class="m3-pill px-4 py-2 gap-2 sm:gap-3 flex-wrap justify-center">
+                <span id="selection-count-label"
+                      class="text-xs sm:text-sm font-bold px-2"
+                      style="color: var(--md-primary);">
+                  0件選択中
+                </span>
+                <span class="w-px h-5" style="background-color: var(--md-outline-variant);"></span>
+                <button id="btn-selection-duplicate"
+                        type="button"
+                        class="m3-btn m3-btn-tonal"
+                        style="height: 36px; padding: 0 14px; font-size: 13px;">
+                  <span class="material-symbols-outlined" style="font-size: 18px;">content_copy</span>
+                  複製
+                </button>
+                <button id="btn-selection-delete"
+                        type="button"
+                        class="m3-btn"
+                        style="height: 36px; padding: 0 14px; font-size: 13px; background-color: var(--md-error-container); color: var(--md-on-error-container);">
+                  <span class="material-symbols-outlined" style="font-size: 18px;">delete</span>
+                  削除
+                </button>
+                <button id="btn-selection-cancel"
+                        type="button"
+                        class="m3-btn m3-btn-outlined"
+                        style="height: 36px; padding: 0 14px; font-size: 13px;">
+                  キャンセル
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========== 4. カレンダービュー ========== -->
+          <section id="home-calendar-section" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden">
+            <!-- カレンダーヘッダー（前月・今月・次月ボタン） -->
+            <div class="px-4 sm:px-6 pt-4 pb-3 flex flex-wrap items-center justify-between gap-3 flex-shrink-0 border-b"
+                 style="border-color: var(--md-outline-variant);">
+              <div class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined filled" style="font-size: 26px; color: var(--md-primary);">calendar_month</span>
+                <h1 id="calendar-month-title" class="text-lg sm:text-xl font-bold">2026年 2月</h1>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <div class="m3-segment" role="group" aria-label="月の移動">
+                  <button id="btn-cal-prev" type="button" class="m3-segment-btn" title="前月">
+                    <span class="material-symbols-outlined">chevron_left</span>
+                    <span class="hidden sm:inline">前月</span>
+                  </button>
+                  <button id="btn-cal-today" type="button" class="m3-segment-btn" title="今月へ移動">
+                    今月
+                  </button>
+                  <button id="btn-cal-next" type="button" class="m3-segment-btn" title="次月">
+                    <span class="hidden sm:inline">次月</span>
+                    <span class="material-symbols-outlined">chevron_right</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 曜日見出し＋月間カレンダー本体 -->
+            <div class="flex-1 overflow-y-auto px-3 sm:px-6 py-4">
+              <div class="grid grid-cols-7 gap-1.5 sm:gap-2 mb-2 text-center text-xs font-bold">
+                <div style="color: var(--md-error);">日</div>
+                <div style="color: var(--md-on-surface-variant);">月</div>
+                <div style="color: var(--md-on-surface-variant);">火</div>
+                <div style="color: var(--md-on-surface-variant);">水</div>
+                <div style="color: var(--md-on-surface-variant);">木</div>
+                <div style="color: var(--md-on-surface-variant);">金</div>
+                <div style="color: #1565C0;">土</div>
+              </div>
+              <div id="calendar-grid" class="grid grid-cols-7 gap-1.5 sm:gap-2">
+                <!-- JS により月間カレンダーセルを描画 -->
+              </div>
+            </div>
+          </section>
+
+        </main>
+      </div>
+    </div>
+
+    <!-- === SLOT: STEP 3 (EDITOR VIEW) === -->
+    <div id="editor-view" class="hidden h-full w-full flex flex-col overflow-hidden bg-md-surface text-md-on-surface">
+
+      <!-- 1. 最近使ったノートのタブバー（AppState.systemOptions.showRecentTabs と連動） -->
+      <div id="editor-tab-bar-wrap"
+           class="editor-tab-bar flex items-end gap-1.5 px-2.5 pt-1.5 flex-shrink-0 overflow-x-auto z-30"
+           role="tablist"
+           aria-label="最近使ったノートのタブ">
+        <!-- JS によりタブを動的描画 -->
+      </div>
+
+      <!-- 2. M3 メインツールバー -->
+      <header id="editor-main-toolbar"
+              class="min-h-[58px] px-2 sm:px-3 py-1 flex items-center justify-between gap-2 flex-shrink-0 border-b z-30"
+              style="background-color: var(--md-surface-container); border-color: var(--md-outline-variant);">
+
+        <!-- 左エリア：＜ 閉じる / ＋ ドロップダウン / ノートタイトル -->
+        <div class="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-shrink">
+          <button id="btn-editor-close"
+                  type="button"
+                  class="editor-action-btn"
+                  title="ノートを閉じてホームへ戻る"
+                  aria-label="閉じる">
+            <span class="flex items-center">
+              <span class="material-symbols-outlined" style="font-size: 18px;">chevron_left</span>
+              <span class="material-symbols-outlined" style="font-size: 20px; margin-left: -4px;">folder_open</span>
+            </span>
+            <span class="editor-tool-label">閉じる</span>
+          </button>
+
+          <!-- ＋ 挿入・用紙ドロップダウン -->
+          <div class="relative flex-shrink-0">
+            <button id="btn-editor-insert"
+                    type="button"
+                    class="m3-icon-btn"
+                    title="追加・挿入メニュー"
+                    aria-label="追加・挿入メニュー">
+              <span class="material-symbols-outlined" style="font-size: 24px;">add</span>
+            </button>
+
+            <div id="editor-insert-menu" class="m3-menu hidden top-12 left-0 w-56">
+              <button type="button" class="m3-menu-item" data-insert-action="new-page">
+                <span class="material-symbols-outlined" style="font-size: 19px; color: var(--md-primary);">note_add</span>
+                新規ページを追加
+              </button>
+              <button type="button" class="m3-menu-item" data-insert-action="insert-image">
+                <span class="material-symbols-outlined" style="font-size: 19px; color: var(--md-primary);">image</span>
+                画像を挿入
+              </button>
+              <!-- [v4.0] 「画像を挿入」ボタンの直後 -->
+              <button type="button" class="m3-menu-item" data-insert-action="v4-camera" data-v4-act="camera">
+                <span class="material-symbols-outlined" style="font-size: 19px; color: var(--md-primary);">photo_camera</span>
+                カメラで撮影して挿入
+              </button>
+              <button type="button" class="m3-menu-item" data-insert-action="v4-pdf" data-v4-act="pdf-import">
+                <span class="material-symbols-outlined" style="font-size: 19px; color: var(--md-primary);">picture_as_pdf</span>
+                PDFを読み込む
+              </button>
+              <button type="button" class="m3-menu-item" data-insert-action="add-sticky">
+                <span class="material-symbols-outlined" style="font-size: 19px; color: var(--md-primary);">sticky_note_2</span>
+                黄色い付箋を追加
+              </button>
+              <button type="button" class="m3-menu-item" data-insert-action="record-audio">
+                <span class="material-symbols-outlined" style="font-size: 19px; color: var(--md-primary);">mic</span>
+                音声メモを録音
+              </button>
+              <div class="my-1 border-t" style="border-color: var(--md-outline-variant);"></div>
+              <button type="button" class="m3-menu-item" data-insert-action="paper-settings">
+                <span class="material-symbols-outlined" style="font-size: 19px; color: var(--md-primary);">description</span>
+                用紙の設定
+              </button>
+            </div>
+          </div>
+
+          <!-- 区切り線 -->
+          <span class="hidden md:inline-block w-px h-7 mx-1 flex-shrink-0"
+                style="background-color: var(--md-outline-variant);"></span>
+
+          <!-- ノートタイトル表示（クリックでタイトル変更可能） -->
+          <div class="hidden sm:flex items-center min-w-0 max-w-[160px] lg:max-w-[240px]">
+            <span id="editor-note-title"
+                  class="text-sm font-semibold truncate px-2 py-1 rounded-lg cursor-pointer hover:opacity-80"
+                  title="クリックしてノート名を変更">
+              無題のノート
+            </span>
+            <input id="editor-note-title-input"
+                   type="text"
+                   class="hidden w-full text-sm font-semibold px-2 py-1 rounded-lg border outline-none"
+                   style="background-color: var(--md-surface-container-lowest); border-color: var(--md-primary); color: var(--md-on-surface);" />
+          </div>
+        </div>
+
+        <!-- 中央エリア：7つのモードボタン（見る / 指す / 書く / 消す / 選ぶ / 文字 / 動かす） -->
+        <nav id="editor-mode-bar"
+             class="flex items-center gap-0.5 sm:gap-1 overflow-x-auto px-1"
+             style="scrollbar-width: none;"
+             aria-label="編集モード切替">
+          <button type="button" class="editor-tool-btn" data-editor-tool="view" title="見る（ドラッグでページ移動）">
+            <span class="material-symbols-outlined">visibility</span>
+            <span class="editor-tool-label">見る</span>
+          </button>
+          <button type="button" class="editor-tool-btn" data-editor-tool="pointer" title="指す（レーザーポインター）">
+            <span class="material-symbols-outlined">ads_click</span>
+            <span class="editor-tool-label">指す</span>
+          </button>
+          <button type="button" class="editor-tool-btn" data-editor-tool="pen" title="書く（手書きペン）">
+            <span class="material-symbols-outlined">draw</span>
+            <span class="editor-tool-label">書く</span>
+          </button>
+          <button type="button" class="editor-tool-btn" data-editor-tool="eraser" title="消す（消しゴム）">
+            <span class="material-symbols-outlined">ink_eraser</span>
+            <span class="editor-tool-label">消す</span>
+          </button>
+          <button type="button" class="editor-tool-btn" data-editor-tool="select" title="選ぶ（範囲選択）">
+            <span class="material-symbols-outlined">select_all</span>
+            <span class="editor-tool-label">選ぶ</span>
+          </button>
+          <button type="button" class="editor-tool-btn" data-editor-tool="text" title="文字（テキスト入力）">
+            <span class="material-symbols-outlined">title</span>
+            <span class="editor-tool-label">文字</span>
+          </button>
+          <button type="button" class="editor-tool-btn" data-editor-tool="move" title="動かす（オブジェクト・画面移動）">
+            <span class="material-symbols-outlined">pan_tool</span>
+            <span class="editor-tool-label">動かす</span>
+          </button>
+        </nav>
+
+        <!-- 右エリア：取り消し / やり直し / ≡ 右メニュー / 全画面切替 -->
+        <div class="flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
+          <span class="hidden md:inline-block w-px h-7 mr-1"
+                style="background-color: var(--md-outline-variant);"></span>
+
+          <button id="btn-editor-undo"
+                  type="button"
+                  class="editor-action-btn"
+                  title="取り消し (Ctrl+Z)"
+                  aria-label="取り消し"
+                  disabled>
+            <span class="material-symbols-outlined" style="font-size: 20px;">undo</span>
+            <span class="editor-tool-label hidden sm:inline">取り消し</span>
+          </button>
+
+          <button id="btn-editor-redo"
+                  type="button"
+                  class="editor-action-btn"
+                  title="やり直し (Ctrl+Y)"
+                  aria-label="やり直し"
+                  disabled>
+            <span class="material-symbols-outlined" style="font-size: 20px;">redo</span>
+            <span class="editor-tool-label hidden sm:inline">やり直し</span>
+          </button>
+
+          <!-- [v5.0] Apple Pencilのみ描画 クイック切替（[v4.0]レイヤーボタンの直前） -->
+          <button id="btn-editor-pencil-only"
+                  type="button"
+                  class="editor-action-btn"
+                  title="Apple Pencilのみ描画（指は常にパン／ズーム）"
+                  aria-label="Apple Pencilのみ描画"
+                  aria-pressed="false">
+            <span class="material-symbols-outlined" style="font-size: 20px;">stylus_note</span>
+            <span class="editor-tool-label hidden lg:inline">Pencilのみ</span>
+          </button>
+
+          <!-- [v4.0] レイヤーボタン（#btn-editor-redo の直後） -->
+          <button id="btn-editor-layers"
+                  type="button"
+                  class="editor-action-btn"
+                  title="レイヤー"
+                  aria-label="レイヤー"
+                  aria-haspopup="dialog">
+            <span class="material-symbols-outlined" style="font-size: 20px;">layers</span>
+            <span class="editor-tool-label hidden sm:inline">レイヤー</span>
+          </button>
+
+          <!-- ≡ 右メニュー -->
+          <div class="relative">
+            <button id="btn-editor-right-menu"
+                    type="button"
+                    class="m3-icon-btn"
+                    title="メニューを開く"
+                    aria-label="メニューを開く">
+              <span class="material-symbols-outlined">menu</span>
+            </button>
+
+            <!-- Step 6 完全版・右上ハンバーガーメニュー（上部6アイコンバー＋全10項目） -->
+            <div id="editor-right-dropdown" class="step6-hamburger-menu hidden" role="menu" aria-label="ノートメニュー">
+              <!-- 上部6アイコンバー -->
+              <div class="step6-menu-top-icons">
+                <button type="button" class="step6-menu-top-icon-btn" data-right-action="fit-height" title="縦幅に合わせる" aria-label="縦幅に合わせる">
+                  <span class="material-symbols-outlined" style="font-size: 21px;">fit_page_height</span>
+                </button>
+                <button type="button" class="step6-menu-top-icon-btn" data-right-action="fit-width" title="横幅に合わせる" aria-label="横幅に合わせる">
+                  <span class="material-symbols-outlined" style="font-size: 21px;">fit_page_width</span>
+                </button>
+                <button type="button" class="step6-menu-top-icon-btn" data-right-action="note-search" title="ノート内テキスト検索" aria-label="ノート内テキスト検索">
+                  <span class="material-symbols-outlined" style="font-size: 21px;">search</span>
+                </button>
+                <button type="button" class="step6-menu-top-icon-btn" data-right-action="ocr-translate" title="文字認識・翻訳パネル" aria-label="文字認識・翻訳パネル">
+                  <span class="material-symbols-outlined" style="font-size: 21px;">translate</span>
+                </button>
+                <button type="button" class="step6-menu-top-icon-btn" data-right-action="record-audio" title="音声録音" aria-label="音声録音">
+                  <span class="material-symbols-outlined" style="font-size: 21px;">mic</span>
+                </button>
+                <button type="button" class="step6-menu-top-icon-btn" data-right-action="fullscreen" title="全画面切替" aria-label="全画面切替">
+                  <span class="material-symbols-outlined" style="font-size: 21px;">open_in_full</span>
+                </button>
+              </div>
+
+              <!-- メニュー項目一覧 -->
+              <button type="button" class="step6-menu-list-item" data-right-action="submit-note">
+                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">assignment_turned_in</span>
+                <span id="right-menu-submit-label" class="flex-1">ノートを提出する</span>
+              </button>
+
+              <button type="button" class="step6-menu-list-item" data-right-action="distribute-note">
+                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">groups</span>
+                <span class="flex-1">ノートを配布する</span>
+              </button>
+
+              <button type="button" class="step6-menu-list-item" data-right-action="note-settings">
+                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">menu_book</span>
+                <span class="flex-1">ノートの設定</span>
+              </button>
+
+              <button type="button" class="step6-menu-list-item" data-right-action="paper-settings">
+                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">description</span>
+                <span class="flex-1">用紙の設定</span>
+                <span class="material-symbols-outlined" style="font-size: 18px; color: var(--md-on-surface-variant);">chevron_right</span>
+              </button>
+
+              <button type="button" class="step6-menu-list-item" data-right-action="send-export">
+                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">ios_share</span>
+                <span class="flex-1">送る</span>
+                <span class="material-symbols-outlined" style="font-size: 18px; color: var(--md-on-surface-variant);">chevron_right</span>
+              </button>
+
+              <button type="button" class="step6-menu-list-item" data-right-action="share-note">
+                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">cloud_upload</span>
+                <span class="flex-1">共有</span>
+              </button>
+
+              <button type="button" class="step6-menu-list-item" data-right-action="system-options">
+                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">settings</span>
+                <span class="flex-1">システムオプション</span>
+              </button>
+
+              <button type="button" class="step6-menu-list-item" data-right-action="customize">
+                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">build</span>
+                <span class="flex-1">カスタマイズ</span>
+              </button>
+
+              <button type="button" class="step6-menu-list-item" data-right-action="logout">
+                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">logout</span>
+                <span class="flex-1">ログアウト</span>
+              </button>
+
+              <button type="button" class="step6-menu-list-item" data-right-action="about-app">
+                <span class="w-6 h-6 rounded-md inline-flex items-center justify-center flex-shrink-0"
+                      style="background: linear-gradient(145deg, #C62828, #9E1B20);">
+                  <svg viewBox="0 0 36 36" class="w-4 h-4" fill="none" aria-hidden="true">
+              <path d="M8.5 26.5C11.5 20 14.8 12.5 17.5 8.2C18.1 7.4 19 7.4 19.5 8.3C21.5 13 23.4 20 25.1 25.8C25.8 27.5 27.3 27.5 28.8 25.5"
+                    stroke="#FFFFFF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M7.5 20C13.2 17.8 20.4 16.4 28 16" stroke="#FFDAD8" stroke-width="1.9" stroke-linecap="round" />
+              <path d="M24.8 7.5L28.5 9.2L26.8 12.7" stroke="#FFDAD8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+                </span>
+                <span class="flex-1">AmiMoji ClassRoom について</span>
+                <span class="material-symbols-outlined" style="font-size: 18px; color: var(--md-on-surface-variant);">chevron_right</span>
+              </button>
+            </div>
+          </div>
+
+          <button id="btn-editor-fullscreen"
+                  type="button"
+                  class="m3-icon-btn"
+                  title="全画面表示切替"
+                  aria-label="全画面表示切替">
+            <span id="icon-editor-fullscreen" class="material-symbols-outlined">open_in_full</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 3. 用紙キャンバス ワークスペース -->
+      <div class="relative flex-1 min-h-0 overflow-hidden">
+
+        <!-- Step 4 / Step 5 フローティングサブツールバー差し込み領域 -->
+        <div id="editor-floating-subbar-host"
+             class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 max-w-[96vw]">
+        </div>
+
+        <!-- スクロール＆パン可能なキャンバスビューポート -->
+        <div id="editor-viewport" class="w-full h-full overflow-auto relative">
+          <div id="editor-stage-wrapper"
+               class="min-w-full min-h-full flex items-center justify-center p-10 sm:p-16">
+            <!-- 影付き用紙ステージ -->
+            <div id="editor-paper-stage">
+              <!-- メイン用紙＆コンテンツ描画 Canvas -->
+              <canvas id="editor-main-canvas" class="block w-full h-full"></canvas>
+              <!-- Step 4 ライブストローク・図形プレビュー・消しゴムカーソル・選択枠 Canvas -->
+              <canvas id="editor-overlay-canvas"
+                      class="block w-full h-full absolute inset-0 pointer-events-none"></canvas>
+              <!-- レーザーポインター＆インタラクションオーバーレイ Canvas -->
+              <canvas id="editor-laser-canvas"
+                      class="block w-full h-full absolute inset-0 pointer-events-none"></canvas>
+              <!-- Step 5 リッチテキストボックス・画像ハンドル・音声メモチップ DOM レイヤー -->
+              <div id="editor-objects-layer"></div>
+              <!-- Step 6 ディテールウィンドウ拡大対象枠レイヤー -->
+              <div id="step6-detail-focus-layer" class="hidden">
+                <div id="step6-detail-focus-box" title="ドラッグして2倍拡大範囲を移動"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 6: ホバーセレクター座標インジケーター（hoverSelector ON時表示） -->
+        <div id="step6-hover-indicator" class="hidden">X: 0, Y: 0</div>
+
+        <!-- Step 6: ノート内テキスト検索フローティングバー -->
+        <div id="step6-note-search-bar" class="hidden absolute top-3 right-4 z-30">
+          <div class="m3-pill px-3 py-1.5 gap-2">
+            <span class="material-symbols-outlined" style="font-size: 19px; color: var(--md-primary);">search</span>
+            <input id="step6-note-search-input"
+                   type="text"
+                   placeholder="ノート内の文字を検索..."
+                   class="w-40 sm:w-52 bg-transparent border-0 outline-none text-xs sm:text-sm"
+                   style="color: var(--md-on-surface);" />
+            <span id="step6-note-search-count" class="text-xs font-bold tabular-nums px-1" style="color: var(--md-on-surface-variant);">0/0</span>
+            <button id="btn-step6-search-prev" type="button" class="m3-icon-btn" style="width: 28px; height: 28px;" title="前の一致">
+              <span class="material-symbols-outlined" style="font-size: 18px;">keyboard_arrow_up</span>
+            </button>
+            <button id="btn-step6-search-next" type="button" class="m3-icon-btn" style="width: 28px; height: 28px;" title="次の一致">
+              <span class="material-symbols-outlined" style="font-size: 18px;">keyboard_arrow_down</span>
+            </button>
+            <button id="btn-step6-search-close" type="button" class="m3-icon-btn" style="width: 28px; height: 28px;" title="検索を閉じる">
+              <span class="material-symbols-outlined" style="font-size: 18px;">close</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 6: アシストUI 1 — コマンドボタン（左端または右端フローティング） -->
+        <div id="step6-command-bar" class="hidden pos-right" aria-label="コマンドボタン">
+          <button id="btn-cmd-wrist-guard" type="button" class="step6-cmd-btn hidden" title="リストガード表示切替">
+            <span class="material-symbols-outlined" style="font-size: 20px;">front_hand</span>
+          </button>
+          <button id="btn-cmd-detail-window" type="button" class="step6-cmd-btn hidden" title="ディテールウィンドウ表示切替">
+            <span class="material-symbols-outlined" style="font-size: 20px;">zoom_in_map</span>
+          </button>
+          <button id="btn-cmd-jump" type="button" class="step6-cmd-btn hidden" title="ページジャンプ">
+            <span class="material-symbols-outlined" style="font-size: 20px;">low_priority</span>
+          </button>
+        </div>
+
+        <!-- Step 6: アシストUI 2 — ポジションマップ（赤枠付きミニマップ） -->
+        <div id="step6-position-map" class="hidden pos-bottom-right" title="クリックまたはドラッグで表示位置をジャンプ移動">
+          <div class="flex items-center justify-between gap-2 px-1 pb-1">
+            <span class="text-[10px] font-bold tracking-wide" style="color: var(--md-on-surface-variant);">マップ</span>
+            <span id="step6-map-zoom-label" class="text-[10px] font-bold tabular-nums" style="color: var(--md-primary);">100%</span>
+          </div>
+          <canvas id="step6-position-map-canvas" width="96" height="134" class="block rounded-sm shadow-inner"></canvas>
+        </div>
+
+        <!-- Step 6: アシストUI 3 — リストガード（画面下部の手首保護用半透明パネル） -->
+        <div id="step6-wrist-guard" class="hidden" aria-label="リストガード">
+          <div id="step6-wrist-guard-handle" title="上下にドラッグして高さを調整">
+            <div class="flex items-center gap-1.5 text-xs font-bold" style="color: var(--md-on-primary-container);">
+              <span class="material-symbols-outlined" style="font-size: 16px;">front_hand</span>
+              <span>リストガード（上辺ドラッグで高さ調整）</span>
+            </div>
+            <div class="w-10 h-1 rounded-full opacity-50" style="background-color: var(--md-on-primary-container);"></div>
+            <button id="btn-close-wrist-guard"
+                    type="button"
+                    class="w-6 h-6 rounded-full inline-flex items-center justify-center border-0 bg-transparent cursor-pointer"
+                    style="color: var(--md-on-primary-container);"
+                    title="リストガードを閉じる">
+              <span class="material-symbols-outlined" style="font-size: 18px;">close</span>
+            </button>
+          </div>
+          <div class="flex-1 flex items-center justify-center text-xs font-medium px-4 text-center"
+               style="color: var(--md-on-surface-variant);">
+            この領域は手首の誤タッチを保護します（下の用紙への入力をブロック中）
+          </div>
+        </div>
+
+        <!-- Step 6: アシストUI 4 — ディテールウィンドウ（2倍拡大精密入力ウィンドウ） -->
+        <div id="step6-detail-window" class="hidden" aria-label="ディテールウィンドウ">
+          <div id="step6-detail-header">
+            <div class="flex items-center gap-1.5 text-xs font-bold">
+              <span class="material-symbols-outlined" style="font-size: 17px;">zoom_in_map</span>
+              <span>ディテールウィンドウ（2倍拡大・精密手書き）</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button id="btn-detail-step-left" type="button" class="m3-icon-btn" style="width: 28px; height: 28px; color: inherit;" title="枠を左へ移動">
+                <span class="material-symbols-outlined" style="font-size: 18px;">chevron_left</span>
+              </button>
+              <button id="btn-detail-step-right" type="button" class="m3-icon-btn" style="width: 28px; height: 28px; color: inherit;" title="枠を右へ移動">
+                <span class="material-symbols-outlined" style="font-size: 18px;">chevron_right</span>
+              </button>
+              <button id="btn-detail-newline" type="button" class="m3-icon-btn" style="width: 28px; height: 28px; color: inherit;" title="次の行へ移動">
+                <span class="material-symbols-outlined" style="font-size: 18px;">keyboard_return</span>
+              </button>
+              <button id="btn-detail-close" type="button" class="m3-icon-btn" style="width: 28px; height: 28px; color: inherit;" title="ディテールウィンドウを閉じる">
+                <span class="material-symbols-outlined" style="font-size: 18px;">close</span>
+              </button>
+            </div>
+          </div>
+          <canvas id="step6-detail-canvas"></canvas>
+        </div>
+
+        <!-- Step 5: 音声メモ録音コントロールピル（録音中のみ表示） -->
+        <div id="step5-audio-recorder-bar"
+             class="hidden absolute top-16 left-1/2 -translate-x-1/2 z-30">
+          <div class="m3-pill px-4 py-2 gap-3">
+            <span class="step5-rec-dot"></span>
+            <div class="flex flex-col">
+              <span id="step5-rec-status" class="text-xs font-bold">音声メモを録音中...</span>
+              <span id="step5-rec-timer" class="text-xs font-mono font-bold tabular-nums" style="color: #D32F2F;">00:00</span>
+            </div>
+            <button id="btn-step5-rec-stop"
+                    type="button"
+                    class="m3-btn m3-btn-filled"
+                    style="height: 34px; padding: 0 14px; font-size: 12.5px;">
+              <span class="material-symbols-outlined" style="font-size: 18px;">stop_circle</span>
+              停止して保存
+            </button>
+            <button id="btn-step5-rec-cancel"
+                    type="button"
+                    class="m3-icon-btn"
+                    style="width: 32px; height: 32px;"
+                    title="録音をキャンセル"
+                    aria-label="録音をキャンセル">
+              <span class="material-symbols-outlined" style="font-size: 19px;">close</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 5: 文字モード専用・下部書式ツールバー（画面最下部・ページバーの上に固定表示） -->
+        <div id="step5-text-format-bar" class="hidden" role="toolbar" aria-label="文字書式ツールバー">
+          <div class="flex items-center gap-2 sm:gap-3 px-3 sm:px-5 py-2 overflow-x-auto" style="scrollbar-width: none;">
+            <!-- フォント選択 -->
+            <select id="step5-font-select" class="step5-format-select flex-shrink-0" aria-label="フォント選択">
+              <option value="UDデジタル教科書体 ProN">UDデジタル教科書体 ProN</option>
+              <option value="ゴシック">ゴシック</option>
+              <option value="明朝">明朝</option>
+              <option value="丸ゴシック">丸ゴシック</option>
+              <option value="等幅">等幅</option>
+            </select>
+
+            <span class="w-px h-6 flex-shrink-0" style="background-color: var(--md-outline-variant);"></span>
+
+            <!-- サイズ調整（− 12 ＋） -->
+            <div class="flex items-center gap-1 flex-shrink-0">
+              <button id="btn-step5-size-dec"
+                      type="button"
+                      class="m3-icon-btn"
+                      style="width: 32px; height: 32px;"
+                      title="フォントサイズを小さく"
+                      aria-label="フォントサイズ縮小">
+                <span class="material-symbols-outlined" style="font-size: 19px;">remove</span>
+              </button>
+              <span id="step5-size-display"
+                    class="min-w-[32px] text-center text-sm font-bold tabular-nums">16</span>
+              <button id="btn-step5-size-inc"
+                      type="button"
+                      class="m3-icon-btn"
+                      style="width: 32px; height: 32px;"
+                      title="フォントサイズを大きく"
+                      aria-label="フォントサイズ拡大">
+                <span class="material-symbols-outlined" style="font-size: 19px;">add</span>
+              </button>
+            </div>
+
+            <span class="w-px h-6 flex-shrink-0" style="background-color: var(--md-outline-variant);"></span>
+
+            <!-- テキストスタイル（B / I / U / S トグルセグメント） -->
+            <div class="m3-segment flex-shrink-0" id="step5-style-segment" role="group" aria-label="文字装飾">
+              <button type="button" class="m3-segment-btn" data-text-style="bold" title="太字" style="min-width: 40px; padding: 0 11px;">
+                <span class="font-bold text-sm">B</span>
+              </button>
+              <button type="button" class="m3-segment-btn" data-text-style="italic" title="斜体" style="min-width: 40px; padding: 0 11px;">
+                <span class="italic font-serif text-sm">I</span>
+              </button>
+              <button type="button" class="m3-segment-btn" data-text-style="underline" title="下線" style="min-width: 40px; padding: 0 11px;">
+                <span class="underline text-sm">U</span>
+              </button>
+              <button type="button" class="m3-segment-btn" data-text-style="strike" title="取り消し線" style="min-width: 40px; padding: 0 11px;">
+                <span class="line-through text-sm">S</span>
+              </button>
+            </div>
+
+            <span class="w-px h-6 flex-shrink-0" style="background-color: var(--md-outline-variant);"></span>
+
+            <!-- 配置切替（左揃え / 中央揃え / 右揃え） -->
+            <div class="m3-segment flex-shrink-0" id="step5-align-segment" role="group" aria-label="文字配置">
+              <button type="button" class="m3-segment-btn" data-text-align="left" title="左揃え" style="min-width: 40px; padding: 0 10px;">
+                <span class="material-symbols-outlined" style="font-size: 18px;">format_align_left</span>
+              </button>
+              <button type="button" class="m3-segment-btn" data-text-align="center" title="中央揃え" style="min-width: 40px; padding: 0 10px;">
+                <span class="material-symbols-outlined" style="font-size: 18px;">format_align_center</span>
+              </button>
+              <button type="button" class="m3-segment-btn" data-text-align="right" title="右揃え" style="min-width: 40px; padding: 0 10px;">
+                <span class="material-symbols-outlined" style="font-size: 18px;">format_align_right</span>
+              </button>
+            </div>
+
+            <!-- 箇条書き（・）挿入ボタン -->
+            <button id="btn-step5-insert-bullet"
+                    type="button"
+                    class="m3-btn m3-btn-tonal flex-shrink-0"
+                    style="height: 36px; padding: 0 12px; font-size: 13px;"
+                    title="箇条書き（・）を挿入">
+              <span class="material-symbols-outlined" style="font-size: 18px;">format_list_bulleted</span>
+              <span class="hidden sm:inline">箇条書き</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 5. 左下ページナビゲーションバー（＜ | 現在/総ページ | ＞ | ページ） -->
+        <div id="editor-page-nav"
+             class="absolute bottom-4 left-4 z-20 m3-pill px-2 py-1.5 gap-1">
+          <button id="btn-page-prev"
+                  type="button"
+                  class="m3-icon-btn"
+                  style="width: 32px; height: 32px;"
+                  title="前のページ"
+                  aria-label="前のページ">
+            <span class="material-symbols-outlined" style="font-size: 20px;">chevron_left</span>
+          </button>
+
+          <span id="editor-page-indicator"
+                class="text-xs sm:text-sm font-bold px-2.5 min-w-[46px] text-center tabular-nums">
+            1/1
+          </span>
+
+          <button id="btn-page-next"
+                  type="button"
+                  class="m3-icon-btn"
+                  style="width: 32px; height: 32px;"
+                  title="次のページ"
+                  aria-label="次のページ">
+            <span class="material-symbols-outlined" style="font-size: 20px;">chevron_right</span>
+          </button>
+
+          <span class="w-px h-5 mx-0.5" style="background-color: var(--md-outline-variant);"></span>
+
+          <button id="btn-page-manager"
+                  type="button"
+                  class="px-2.5 h-8 rounded-full text-xs sm:text-sm font-semibold transition-colors cursor-pointer border-0"
+                  style="background-color: var(--md-secondary-container); color: var(--md-on-secondary-container);">
+            ページ
+          </button>
+        </div>
+
+        <!-- 右下ズームコントロールピル（50%〜300%） -->
+        <div id="editor-zoom-controls"
+             class="absolute bottom-4 right-4 z-20 m3-pill px-2 py-1.5 gap-1">
+          <button id="btn-zoom-out"
+                  type="button"
+                  class="m3-icon-btn"
+                  style="width: 30px; height: 30px;"
+                  title="縮小 (Ctrl + ホイール下)"
+                  aria-label="縮小">
+            <span class="material-symbols-outlined" style="font-size: 19px;">remove</span>
+          </button>
+
+          <button id="btn-zoom-reset"
+                  type="button"
+                  class="px-2 h-7 rounded-full text-xs font-bold tabular-nums cursor-pointer border-0 bg-transparent hover:opacity-80"
+                  style="color: var(--md-on-surface);"
+                  title="100%にリセット">
+            100%
+          </button>
+
+          <button id="btn-zoom-in"
+                  type="button"
+                  class="m3-icon-btn"
+                  style="width: 30px; height: 30px;"
+                  title="拡大 (Ctrl + ホイール上)"
+                  aria-label="拡大">
+            <span class="material-symbols-outlined" style="font-size: 19px;">add</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 隠し画像ファイル選択インプット（＋メニュー「画像を挿入」用） -->
+      <input id="editor-image-file-input" type="file" accept="image/*" class="hidden" />
+
+      <!-- [v4.0] #editor-image-file-input の直後：PDF入力・レイヤーパネル・カメラモーダル -->
+      <input id="v4-pdf-file-input" type="file" accept="application/pdf" class="hidden" />
+
+      <!-- [v5.0] #v4-pdf-file-input の直後：ホーム「＋」メニューと入力 -->
+      <div id="v5-home-add-menu" class="v5-home-add-menu hidden" role="menu" aria-label="新規作成メニュー">
+        <button type="button" class="v5-menu-item" role="menuitem" data-v5-home="blank">
+          <span class="material-symbols-outlined">note_add</span>新規ノート作成
+        </button>
+        <button type="button" class="v5-menu-item" role="menuitem" data-v5-home="pdf">
+          <span class="material-symbols-outlined">picture_as_pdf</span>PDFから新規ノート作成
+        </button>
+        <button type="button" class="v5-menu-item" role="menuitem" data-v5-home="image">
+          <span class="material-symbols-outlined">add_photo_alternate</span>画像から新規ノート作成
+        </button>
+      </div>
+      <input id="v5-note-pdf-input" type="file" accept="application/pdf" class="hidden" />
+      <input id="v5-note-image-input" type="file" accept="image/*" class="hidden" />
+
+      <!-- [v6.0] #v5-note-image-input の直後：AmiMoJi 赤アイコンメニュー -->
+      <div id="v6-brand-menu" class="v6-brand-menu hidden" role="menu" aria-label="AmiMoJi メニュー">
+        <button type="button" class="v6-brand-item" data-v6-brand="logout">
+          <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-on-surface-variant);">logout</span>ログアウト
+        </button>
+        <button type="button" class="v6-brand-item" data-v6-brand="account">
+          <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-on-surface-variant);">manage_accounts</span>アカウント情報
+        </button>
+        <button type="button" class="v6-brand-item" data-v6-brand="copyright">
+          <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-on-surface-variant);">description</span>著作権情報
+        </button>
+        <button type="button" class="v6-brand-item" data-v6-brand="supportlog">
+          <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-on-surface-variant);">bug_report</span>サポートログの出力を開始
+        </button>
+        <button type="button" class="v6-brand-item" data-v6-brand="customize">
+          <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-primary);">palette</span>外観・テーマ設定（M3）
+        </button>
+        <div class="v6-brand-ver"><span>バージョン</span><span>3.15.2</span></div>
+      </div>
+
+      <div id="v4-layer-panel" class="v4-layer-panel hidden" role="dialog" aria-label="レイヤー">
+        <div class="v4-layer-head">
+          <h3>レイヤー</h3>
+          <button id="v4-layer-close" type="button" class="m3-icon-btn" aria-label="閉じる" style="width:32px;height:32px;">
+            <span class="material-symbols-outlined" style="font-size:20px;">close</span>
+          </button>
+        </div>
+        <div class="v4-layer-hint">◉ を選ぶと、そのレイヤーに書き込みます（このページのみ）</div>
+        <div id="v4-layer-rows"></div>
+      </div>
+
+      <div id="v4-camera-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="v4-camera-title">
+        <div class="m3-dialog-surface w-[min(94vw,560px)]">
+          <div class="px-6 py-4 flex items-center justify-between border-b" style="border-color: var(--md-outline-variant);">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined filled" style="color: var(--md-primary);">photo_camera</span>
+              <h2 id="v4-camera-title" class="text-base font-bold">カメラで撮影</h2>
+            </div>
+            <button id="v4-camera-close" type="button" class="m3-icon-btn" aria-label="閉じる">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+          <div class="p-5">
+            <div class="v4-camera-video-wrap"><video id="v4-camera-video" autoplay playsinline muted></video></div>
+            <div class="v4-camera-controls">
+              <button id="v4-camera-file" type="button" class="m3-icon-btn" title="画像ファイルを選択" aria-label="画像ファイルを選択">
+                <span class="material-symbols-outlined">image</span>
+              </button>
+              <button id="v4-camera-shutter" type="button" class="v4-shutter-btn" aria-label="撮影"></button>
+              <button id="v4-camera-switch" type="button" class="m3-icon-btn" title="前面／背面カメラ切替" aria-label="カメラ切替">
+                <span class="material-symbols-outlined">cameraswitch</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ページ一覧・追加・切替・削除モーダル -->
+      <div id="editor-page-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="page-modal-title">
+        <div class="m3-dialog-surface w-[min(92vw,720px)]">
+          <div class="px-6 py-4 flex items-center justify-between border-b"
+               style="border-color: var(--md-outline-variant);">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined filled" style="color: var(--md-primary);">auto_stories</span>
+              <h2 id="page-modal-title" class="text-base sm:text-lg font-bold">ページ一覧</h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-modal-add-page" type="button" class="m3-btn m3-btn-filled" style="height: 36px; padding: 0 14px; font-size: 13px;">
+                <span class="material-symbols-outlined" style="font-size: 18px;">note_add</span>
+                ページ追加
+              </button>
+              <button id="btn-modal-close-pages" type="button" class="m3-icon-btn" aria-label="閉じる">
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="editor-page-modal-grid"
+               class="p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            <!-- JS により各ページサムネイルを描画 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- 用紙設定モーダル（テンプレート6種・カラー・縦横切替） -->
+      <div id="editor-paper-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="paper-modal-title">
+        <div class="m3-dialog-surface w-[min(92vw,520px)]">
+          <div class="px-6 py-4 flex items-center justify-between border-b"
+               style="border-color: var(--md-outline-variant);">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined filled" style="color: var(--md-primary);">description</span>
+              <h2 id="paper-modal-title" class="text-base sm:text-lg font-bold">用紙の設定</h2>
+            </div>
+            <button id="btn-modal-close-paper" type="button" class="m3-icon-btn" aria-label="閉じる">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+
+          <div class="p-6 space-y-5 overflow-y-auto">
+            <!-- テンプレート選択 -->
+            <div class="space-y-2">
+              <div class="text-xs font-bold tracking-wider uppercase" style="color: var(--md-on-surface-variant);">
+                用紙テンプレート
+              </div>
+              <div id="paper-template-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                <button type="button" class="m3-card p-3 text-left text-xs font-semibold cursor-pointer" data-paper-tpl="plain">白紙</button>
+                <button type="button" class="m3-card p-3 text-left text-xs font-semibold cursor-pointer" data-paper-tpl="ruled">横罫線（ノート）</button>
+                <button type="button" class="m3-card p-3 text-left text-xs font-semibold cursor-pointer" data-paper-tpl="grid">5mm方眼</button>
+                <button type="button" class="m3-card p-3 text-left text-xs font-semibold cursor-pointer" data-paper-tpl="dot">ドット方眼</button>
+                <button type="button" class="m3-card p-3 text-left text-xs font-semibold cursor-pointer" data-paper-tpl="music">五線譜</button>
+                <button type="button" class="m3-card p-3 text-left text-xs font-semibold cursor-pointer" data-paper-tpl="genko">縦書き原稿用紙</button>
+              </div>
+            </div>
+
+            <!-- 用紙カラー選択 -->
+            <div class="space-y-2">
+              <div class="text-xs font-bold tracking-wider uppercase" style="color: var(--md-on-surface-variant);">
+                用紙カラー
+              </div>
+              <div id="paper-color-list" class="flex items-center gap-3 flex-wrap">
+                <button type="button" class="paper-swatch-btn" data-paper-color="#FFFFFF" style="background-color: #FFFFFF;" title="白"></button>
+                <button type="button" class="paper-swatch-btn" data-paper-color="#FFFDF2" style="background-color: #FFFDF2;" title="クリーム"></button>
+                <button type="button" class="paper-swatch-btn" data-paper-color="#F0F7FF" style="background-color: #F0F7FF;" title="ライトブルー"></button>
+                <button type="button" class="paper-swatch-btn" data-paper-color="#F4FAF4" style="background-color: #F4FAF4;" title="ライトグリーン"></button>
+                <button type="button" class="paper-swatch-btn" data-paper-color="#FFF4F6" style="background-color: #FFF4F6;" title="ライトピンク"></button>
+                <button type="button" class="paper-swatch-btn" data-paper-color="#F3F4F6" style="background-color: #F3F4F6;" title="ソフトグレー"></button>
+              </div>
+            </div>
+
+            <!-- 用紙の向き選択 -->
+            <div class="space-y-2">
+              <div class="text-xs font-bold tracking-wider uppercase" style="color: var(--md-on-surface-variant);">
+                用紙の向き
+              </div>
+              <div class="m3-segment w-full" id="paper-orientation-segment" role="group">
+                <button type="button" class="m3-segment-btn flex-1" data-paper-orient="portrait">
+                  <span class="material-symbols-outlined">crop_portrait</span>
+                  縦向き（A4縦）
+                </button>
+                <button type="button" class="m3-segment-btn flex-1" data-paper-orient="landscape">
+                  <span class="material-symbols-outlined">crop_landscape</span>
+                  横向き（A4横）
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="px-6 py-3.5 border-t flex justify-end" style="border-color: var(--md-outline-variant);">
+            <button id="btn-modal-done-paper" type="button" class="m3-btn m3-btn-filled" style="height: 38px;">
+              完了
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 4: このページの手書きを全消去 確認モーダル（confirm()不使用） -->
+      <div id="step4-clear-strokes-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="clear-strokes-title">
+        <div class="m3-dialog-surface w-[min(90vw,400px)] p-6 space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+                 style="background-color: var(--md-error-container); color: var(--md-on-error-container);">
+              <span class="material-symbols-outlined">delete_sweep</span>
+            </div>
+            <div>
+              <h2 id="clear-strokes-title" class="text-base font-bold">このページの手書きを全消去</h2>
+              <p class="text-xs mt-0.5" style="color: var(--md-on-surface-variant);">
+                現在のページに描かれた手書き・図形をすべて消去します。取り消し（Undo）で元に戻せます。
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button id="btn-cancel-clear-strokes" type="button" class="m3-btn m3-btn-outlined" style="height: 38px;">
+              キャンセル
+            </button>
+            <button id="btn-confirm-clear-strokes" type="button" class="m3-btn"
+                    style="height: 38px; background-color: var(--md-error); color: var(--md-on-error);">
+              全消去する
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- === SLOT: STEP 6 (MODALS) === -->
+
+    <!-- 1. システムオプション（右側スライドドロワー／モーダル） -->
+    <div id="step6-system-options-modal" class="hidden step6-drawer-backdrop" role="dialog" aria-modal="true" aria-labelledby="sysopt-title">
+      <div class="step6-drawer-panel">
+        <!-- ヘッダー：キャンセル | システムオプション | 完了 -->
+        <div class="h-14 px-4 flex items-center justify-between border-b flex-shrink-0"
+             style="background-color: var(--md-surface-container-low); border-color: var(--md-outline-variant);">
+          <button id="btn-sysopt-cancel"
+                  type="button"
+                  class="text-sm font-semibold px-2 py-1.5 rounded-lg bg-transparent border-0 cursor-pointer hover:opacity-80"
+                  style="color: var(--md-primary);">
+            キャンセル
+          </button>
+          <h2 id="sysopt-title" class="text-base font-bold">システムオプション</h2>
+          <button id="btn-sysopt-done"
+                  type="button"
+                  class="text-sm font-bold px-2 py-1.5 rounded-lg bg-transparent border-0 cursor-pointer hover:opacity-80"
+                  style="color: var(--md-primary);">
+            完了
+          </button>
+        </div>
+
+        <!-- メイン一覧ビュー -->
+        <div id="sysopt-main-view" class="flex-1 overflow-y-auto p-4 space-y-5">
+
+          <!-- 授業参加設定 > -->
+          <div class="step6-opt-group">
+            <button id="btn-sysopt-open-participation"
+                    type="button"
+                    class="step6-opt-row w-full bg-transparent border-0 cursor-pointer text-left hover:opacity-85">
+              <span class="text-sm font-medium" style="color: var(--md-on-surface);">授業参加設定</span>
+              <span class="flex items-center gap-1 text-xs" style="color: var(--md-on-surface-variant);">
+                <span id="sysopt-participation-summary">自動参加 ON</span>
+                <span class="material-symbols-outlined" style="font-size: 20px;">chevron_right</span>
+              </span>
+            </button>
+          </div>
+
+          <!-- 機能設定 -->
+          <div class="space-y-1.5">
+            <div class="px-2 text-xs font-bold" style="color: var(--md-on-surface-variant);">機能設定</div>
+            <div class="step6-opt-group">
+              <div class="step6-opt-row">
+                <span class="text-sm">画像の追加時に画質を選択</span>
+                <label class="m3-switch">
+                  <input type="checkbox" id="opt-selectImageQualityOnAdd" />
+                  <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                </label>
+              </div>
+              <div class="step6-opt-row">
+                <span class="text-sm">高解像度の画像を出力</span>
+                <label class="m3-switch">
+                  <input type="checkbox" id="opt-exportHighResolutionImage" />
+                  <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                </label>
+              </div>
+              <div class="step6-opt-row">
+                <span class="text-sm">撮影した写真・動画をアルバムに保存</span>
+                <label class="m3-switch">
+                  <input type="checkbox" id="opt-saveCapturedMediaToAlbum" />
+                  <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- 表示設定 -->
+          <div class="space-y-1.5">
+            <div class="px-2 text-xs font-bold" style="color: var(--md-on-surface-variant);">表示設定</div>
+            <div class="step6-opt-group">
+              <div class="step6-opt-row">
+                <span class="text-sm">最近使ったノートのタブ</span>
+                <label class="m3-switch">
+                  <input type="checkbox" id="opt-showRecentTabs" />
+                  <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                </label>
+              </div>
+              <div class="step6-opt-row">
+                <span class="text-sm">コピーされた授業ノート</span>
+                <label class="m3-switch">
+                  <input type="checkbox" id="opt-showCopiedLessonNotes" />
+                  <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                </label>
+              </div>
+              <div class="step6-opt-row">
+                <span class="text-sm">ホバーセレクター</span>
+                <label class="m3-switch">
+                  <input type="checkbox" id="opt-hoverSelector" />
+                  <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                </label>
+              </div>
+
+              <!-- コマンドボタン設定グループ -->
+              <div class="border-b" style="border-color: var(--md-outline-variant);">
+                <div class="step6-opt-row" style="border-bottom: none; padding-bottom: 4px;">
+                  <span class="text-sm font-medium">コマンドボタン</span>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs" style="color: var(--md-on-surface-variant);">表示位置</span>
+                    <div class="m3-segment" id="opt-commandButtonPosition" style="height: 32px;">
+                      <button type="button" class="m3-segment-btn" data-val="left" style="padding: 0 12px; min-width: 40px;">左</button>
+                      <button type="button" class="m3-segment-btn" data-val="right" style="padding: 0 12px; min-width: 40px;">右</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="step6-opt-subrow">
+                  <span class="text-sm">リストガード表示ボタン</span>
+                  <label class="m3-switch">
+                    <input type="checkbox" id="opt-showWristGuardButton" />
+                    <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                  </label>
+                </div>
+                <div class="step6-opt-subrow" style="padding-bottom: 12px;">
+                  <span class="text-sm">ディテールウィンドウ表示ボタン</span>
+                  <label class="m3-switch">
+                    <input type="checkbox" id="opt-showDetailWindowButton" />
+                    <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- ポジションマップ設定グループ -->
+              <div class="border-b" style="border-color: var(--md-outline-variant);">
+                <div class="step6-opt-row" style="border-bottom: none; padding-bottom: 4px;">
+                  <span class="text-sm font-medium">ポジションマップ</span>
+                  <label class="m3-switch">
+                    <input type="checkbox" id="opt-showPositionMap" />
+                    <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                  </label>
+                </div>
+                <div class="step6-opt-subrow" style="padding-bottom: 12px;">
+                  <span class="text-xs" style="color: var(--md-on-surface-variant);">表示位置</span>
+                  <div class="m3-segment" id="opt-positionMapPosition" style="height: 32px;">
+                    <button type="button" class="m3-segment-btn" data-val="bottom-left" style="padding: 0 12px; min-width: 48px;">左下</button>
+                    <button type="button" class="m3-segment-btn" data-val="bottom-right" style="padding: 0 12px; min-width: 48px;">右下</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="step6-opt-row">
+                <span class="text-sm">ジャンプ</span>
+                <label class="m3-switch">
+                  <input type="checkbox" id="opt-enableJump" />
+                  <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                </label>
+              </div>
+              <div class="step6-opt-row">
+                <span class="text-sm">処理中のウェイト表示</span>
+                <label class="m3-switch">
+                  <input type="checkbox" id="opt-showProcessingWait" />
+                  <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- ペンモード / 消しゴムモードの設定 -->
+          <div class="space-y-1.5 pb-4">
+            <div class="px-2 text-xs font-bold" style="color: var(--md-on-surface-variant);">ペンモード / 消しゴムモードの設定</div>
+            <div class="step6-opt-group">
+              <div class="step6-opt-row">
+                <span class="text-sm">長押し判定</span>
+                <label class="m3-switch">
+                  <input type="checkbox" id="opt-longPressDetection" />
+                  <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                </label>
+              </div>
+              <!-- [v6.0] #opt-longPressDetection 行の直後：判定待ち 0.8sec スライダー -->
+              <div class="step6-opt-subrow" style="justify-content: flex-end; gap: 10px; border-bottom: 1px solid var(--md-outline-variant); padding-bottom: 10px;">
+                <span class="text-xs font-medium" style="color: var(--md-on-surface);">判定待ち <span id="v6-longpress-val">0.8</span>sec</span>
+                <input type="range" id="opt-longPressDelay" min="0.3" max="1.5" step="0.1" value="0.8" class="w-28 accent-blue-600 cursor-pointer" aria-label="長押し判定待ち秒数" />
+              </div>
+              <!-- [v5.0] 「長押し判定」行（#opt-longPressDetection）の直後 -->
+              <div class="step6-opt-row">
+                <span class="text-sm">Apple Pencilのみで描画（指はパン／ズーム専用）</span>
+                <label class="m3-switch">
+                  <input type="checkbox" id="opt-applePencilOnlyDraw" />
+                  <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- [v6.0] システムオプション下部リンク群（テキストモード / 動画 / mazec） -->
+          <div class="space-y-2 pb-6">
+            <div class="step6-opt-group">
+              <button type="button" id="btn-sysopt-open-textmode" class="step6-opt-row w-full bg-transparent border-0 cursor-pointer text-left">
+                <span class="text-sm">テキストモードの設定</span>
+                <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-on-surface-variant);">chevron_right</span>
+              </button>
+            </div>
+            <div class="step6-opt-group">
+              <button type="button" id="btn-sysopt-open-video" class="step6-opt-row w-full bg-transparent border-0 cursor-pointer text-left">
+                <span class="text-sm">動画ファイルの設定</span>
+                <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-on-surface-variant);">chevron_right</span>
+              </button>
+            </div>
+            <div class="step6-opt-group">
+              <button type="button" id="btn-sysopt-open-mazec" class="step6-opt-row w-full bg-transparent border-0 cursor-pointer text-left">
+                <span class="text-sm">mazec の設定</span>
+                <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-on-surface-variant);">chevron_right</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 授業参加設定サブビュー -->
+        <div id="sysopt-participation-subview" class="hidden flex-1 overflow-y-auto p-4 space-y-5">
+          <button id="btn-sysopt-back-main"
+                  type="button"
+                  class="inline-flex items-center gap-1 text-sm font-semibold px-2 py-1 rounded-lg bg-transparent border-0 cursor-pointer"
+                  style="color: var(--md-primary);">
+            <span class="material-symbols-outlined" style="font-size: 20px;">arrow_back</span>
+            システムオプションに戻る
+          </button>
+
+          <div class="space-y-1.5">
+            <div class="px-2 text-xs font-bold" style="color: var(--md-on-surface-variant);">授業への自動参加</div>
+            <div class="step6-opt-group">
+              <div class="step6-opt-row">
+                <div>
+                  <div class="text-sm font-medium">授業に自動参加</div>
+                  <div class="text-xs" style="color: var(--md-on-surface-variant);">開始された授業ルームへ自動的に入室します</div>
+                </div>
+                <label class="m3-switch">
+                  <input type="checkbox" id="opt-part-autoJoin" />
+                  <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                </label>
+              </div>
+              <div class="step6-opt-row">
+                <div>
+                  <div class="text-sm font-medium">先生の画面モニタリングを許可</div>
+                  <div class="text-xs" style="color: var(--md-on-surface-variant);">リアルタイム進捗確認を許可します</div>
+                </div>
+                <label class="m3-switch">
+                  <input type="checkbox" id="opt-part-monitoring" />
+                  <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                </label>
+              </div>
+              <div class="step6-opt-row">
+                <div>
+                  <div class="text-sm font-medium">ノート配布時に通知</div>
+                  <div class="text-xs" style="color: var(--md-on-surface-variant);">新しい授業プリントが届いた際に通知します</div>
+                </div>
+                <label class="m3-switch">
+                  <input type="checkbox" id="opt-part-notify" />
+                  <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="px-2 text-xs font-bold" style="color: var(--md-on-surface-variant);">クラスコード入力</div>
+            <div class="step6-opt-group p-4 space-y-3">
+              <label for="opt-part-classCode" class="block text-xs font-medium" style="color: var(--md-on-surface-variant);">
+                参加するクラスのコード（例：CLASS-2026）
+              </label>
+              <div class="flex items-center gap-2">
+                <input id="opt-part-classCode"
+                       type="text"
+                       placeholder="クラスコードを入力..."
+                       class="flex-1 h-10 px-3 rounded-xl border text-sm font-mono outline-none"
+                       style="background-color: var(--md-surface-container-low); border-color: var(--md-outline); color: var(--md-on-surface);" />
+                <button id="btn-sysopt-join-class" type="button" class="m3-btn m3-btn-filled" style="height: 40px; padding: 0 16px;">
+                  参加
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- [v6.0] #sysopt-participation-subview の直後：テキストモード／動画／mazec サブビュー -->
+        <div id="v6-sysopt-textmode-subview" class="hidden flex-1 overflow-y-auto p-4 space-y-4">
+          <button type="button" class="v6-sysopt-back inline-flex items-center gap-1 text-sm font-semibold px-2 py-1 rounded-lg bg-transparent border-0 cursor-pointer" style="color: #C62828;">
+            <span class="material-symbols-outlined" style="font-size: 20px;">arrow_back</span>システムオプションに戻る
+          </button>
+          <div class="step6-opt-group">
+            <div class="step6-opt-row"><span class="text-sm">書式</span><span class="text-xs" style="color: var(--md-on-surface-variant);">標準（UDデジタル教科書体）</span></div>
+            <div class="step6-opt-row"><span class="text-sm">スペルチェック</span><label class="m3-switch"><input type="checkbox" id="opt-tm-spellCheck" /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
+            <div class="step6-opt-row"><span class="text-sm">テキストユニットの影</span><label class="m3-switch"><input type="checkbox" id="opt-tm-textShadow" /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
+          </div>
+          <div class="space-y-1.5">
+            <div class="px-2 text-xs font-bold" style="color: var(--md-on-surface-variant);">後から変換の設定</div>
+            <div class="step6-opt-group">
+              <div class="step6-opt-row"><span class="text-sm">テキスト部分の自動判定</span><label class="m3-switch"><input type="checkbox" id="opt-tm-autoDetect" /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
+              <div class="step6-opt-row">
+                <span class="text-sm">判定レベル</span>
+                <div class="m3-segment" id="opt-tm-level" style="height: 30px;">
+                  <button type="button" class="m3-segment-btn" data-val="strong">強</button>
+                  <button type="button" class="m3-segment-btn" data-val="medium">中</button>
+                  <button type="button" class="m3-segment-btn" data-val="weak">弱</button>
+                </div>
+              </div>
+              <div class="step6-opt-row"><span class="text-sm">言語の選択</span><span class="text-xs" style="color: var(--md-on-surface-variant);">日本語 / English</span></div>
+              <div class="step6-opt-row"><span class="text-sm">1行ずつに分割</span><label class="m3-switch"><input type="checkbox" id="opt-tm-splitLines" /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
+            </div>
+          </div>
+          <div class="pt-1 flex justify-center">
+            <button type="button" id="btn-v6-update-ocr-dict" class="m3-btn m3-btn-outlined w-full" style="height: 40px; background: var(--md-surface-container-lowest);">文字判定データのアップデート</button>
+          </div>
+        </div>
+
+        <div id="v6-sysopt-video-subview" class="hidden flex-1 overflow-y-auto p-4 space-y-4">
+          <button type="button" class="v6-sysopt-back inline-flex items-center gap-1 text-sm font-semibold px-2 py-1 rounded-lg bg-transparent border-0 cursor-pointer" style="color: #C62828;">
+            <span class="material-symbols-outlined" style="font-size: 20px;">arrow_back</span>システムオプションに戻る
+          </button>
+          <div class="step6-opt-group">
+            <div class="step6-opt-row">
+              <span class="text-sm">動画画質</span>
+              <div class="m3-segment" id="opt-vid-quality" style="height: 30px;">
+                <button type="button" class="m3-segment-btn" data-val="high">高画質</button>
+                <button type="button" class="m3-segment-btn" data-val="medium">標準</button>
+                <button type="button" class="m3-segment-btn" data-val="low">軽量</button>
+              </div>
+            </div>
+            <div class="step6-opt-row"><span class="text-sm">録音音声を含める</span><label class="m3-switch"><input type="checkbox" id="opt-vid-audio" checked /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
+          </div>
+        </div>
+
+        <div id="v6-sysopt-mazec-subview" class="hidden flex-1 overflow-y-auto p-4 space-y-4">
+          <button type="button" class="v6-sysopt-back inline-flex items-center gap-1 text-sm font-semibold px-2 py-1 rounded-lg bg-transparent border-0 cursor-pointer" style="color: #C62828;">
+            <span class="material-symbols-outlined" style="font-size: 20px;">arrow_back</span>システムオプションに戻る
+          </button>
+          <div class="step6-opt-group">
+            <div class="step6-opt-row"><span class="text-sm">mazec 手書き変換を有効にする</span><label class="m3-switch"><input type="checkbox" id="opt-mazec-enabled" /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
+            <div class="step6-opt-row"><span class="text-sm">予測変換候補を表示</span><label class="m3-switch"><input type="checkbox" id="opt-mazec-predict" /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. 画像画質選択モーダル（画像の追加時に画質を選択 ON時に表示） -->
+    <div id="step6-image-quality-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="img-quality-title">
+      <div class="m3-dialog-surface w-[min(90vw,380px)] p-6 space-y-4">
+        <div class="flex items-center gap-2.5">
+          <span class="material-symbols-outlined filled" style="color: var(--md-primary);">high_quality</span>
+          <h2 id="img-quality-title" class="text-base font-bold">追加する画像の画質を選択</h2>
+        </div>
+        <p class="text-xs" style="color: var(--md-on-surface-variant);">
+          保存容量と鮮明さのバランスを選んで画像を配置します。
+        </p>
+        <div class="space-y-2">
+          <button type="button" class="m3-card w-full p-3.5 text-left flex items-center justify-between cursor-pointer hover:opacity-90" data-img-quality="high">
+            <div>
+              <div class="text-sm font-bold">高画質（最大 1400px）</div>
+              <div class="text-xs" style="color: var(--md-on-surface-variant);">細かい図表や教科書写真におすすめ</div>
+            </div>
+            <span class="material-symbols-outlined" style="color: var(--md-primary);">chevron_right</span>
+          </button>
+          <button type="button" class="m3-card w-full p-3.5 text-left flex items-center justify-between cursor-pointer hover:opacity-90" data-img-quality="medium">
+            <div>
+              <div class="text-sm font-bold">標準画質（最大 800px）</div>
+              <div class="text-xs" style="color: var(--md-on-surface-variant);">通常ノート向けのバランス設定</div>
+            </div>
+            <span class="material-symbols-outlined" style="color: var(--md-primary);">chevron_right</span>
+          </button>
+          <button type="button" class="m3-card w-full p-3.5 text-left flex items-center justify-between cursor-pointer hover:opacity-90" data-img-quality="low">
+            <div>
+              <div class="text-sm font-bold">軽量画質（最大 480px）</div>
+              <div class="text-xs" style="color: var(--md-on-surface-variant);">動作を軽く保ちたい場合におすすめ</div>
+            </div>
+            <span class="material-symbols-outlined" style="color: var(--md-primary);">chevron_right</span>
+          </button>
+        </div>
+        <div class="flex justify-end pt-1">
+          <button id="btn-cancel-img-quality" type="button" class="m3-btn m3-btn-outlined" style="height: 36px;">キャンセル</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. ノート配布 / 共有モーダル -->
+    <div id="step6-share-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+      <div class="m3-dialog-surface w-[min(92vw,480px)]">
+        <div class="px-6 py-4 flex items-center justify-between border-b" style="border-color: var(--md-outline-variant);">
+          <div class="flex items-center gap-2.5">
+            <span id="share-modal-icon" class="material-symbols-outlined filled" style="color: var(--md-primary);">groups</span>
+            <h2 id="share-modal-title" class="text-base font-bold">ノートを配布する</h2>
+          </div>
+          <button id="btn-close-share-modal" type="button" class="m3-icon-btn" aria-label="閉じる">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <div class="p-6 space-y-5 overflow-y-auto">
+          <div class="space-y-2">
+            <div class="text-xs font-bold" style="color: var(--md-on-surface-variant);">配布先・共有グループを選択</div>
+            <div id="share-target-list" class="space-y-2">
+              <label class="m3-card p-3 flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" class="w-4 h-4 accent-red-600" value="クラス全員" checked />
+                <div class="flex-1">
+                  <div class="text-sm font-bold">クラス全員</div>
+                  <div class="text-xs" style="color: var(--md-on-surface-variant);">共有ボックスへ配布</div>
+                </div>
+              </label>
+              <label class="m3-card p-3 flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" class="w-4 h-4 accent-red-600" value="グループ共有" />
+                <div class="flex-1">
+                  <div class="text-sm font-bold">グループ共有ボックス</div>
+                  <div class="text-xs" style="color: var(--md-on-surface-variant);">共有フォルダへ配布</div>
+                </div>
+              </label>
+              <label class="m3-card p-3 flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" class="w-4 h-4 accent-red-600" value="担当教員のみ（添削依頼）" />
+                <div class="flex-1">
+                  <div class="text-sm font-bold">担当教員へ共有（添削・確認）</div>
+                  <div class="text-xs" style="color: var(--md-on-surface-variant);">閲覧＋コメント権限を付与</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="text-xs font-bold" style="color: var(--md-on-surface-variant);">共有リンク</div>
+            <div class="flex items-center gap-2">
+              <input id="step6-share-link-input"
+                     type="text"
+                     readonly
+                     class="flex-1 h-10 px-3 rounded-xl border text-xs font-mono outline-none"
+                     style="background-color: var(--md-surface-container-low); border-color: var(--md-outline); color: var(--md-on-surface);" />
+              <button id="btn-copy-share-link" type="button" class="m3-btn m3-btn-tonal" style="height: 40px; padding: 0 14px; font-size: 13px;">
+                <span class="material-symbols-outlined" style="font-size: 18px;">content_copy</span>
+                コピー
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="px-6 py-3.5 border-t flex items-center justify-end gap-2" style="border-color: var(--md-outline-variant);">
+          <button id="btn-cancel-share-modal" type="button" class="m3-btn m3-btn-outlined" style="height: 38px;">閉じる</button>
+          <button id="btn-exec-share-distribute" type="button" class="m3-btn m3-btn-filled" style="height: 38px;">
+            <span class="material-symbols-outlined" style="font-size: 18px;">send</span>
+            配布・共有を実行
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. ノートの設定モーダル（タイトル編集・フォルダ情報表示） -->
+    <div id="step6-note-settings-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="note-settings-title">
+      <div class="m3-dialog-surface w-[min(92vw,460px)]">
+        <div class="px-6 py-4 flex items-center justify-between border-b" style="border-color: var(--md-outline-variant);">
+          <div class="flex items-center gap-2.5">
+            <span class="material-symbols-outlined filled" style="color: var(--md-primary);">menu_book</span>
+            <h2 id="note-settings-title" class="text-base font-bold">ノートの設定</h2>
+          </div>
+          <button id="btn-close-note-settings" type="button" class="m3-icon-btn" aria-label="閉じる">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <div class="p-6 space-y-4 overflow-y-auto">
+          <div class="space-y-1.5">
+            <label for="step6-note-title-field" class="text-xs font-bold" style="color: var(--md-on-surface-variant);">ノートタイトル</label>
+            <input id="step6-note-title-field"
+                   type="text"
+                   class="w-full h-11 px-3.5 rounded-xl border text-sm font-semibold outline-none"
+                   style="background-color: var(--md-surface-container-lowest); border-color: var(--md-outline); color: var(--md-on-surface);" />
+          </div>
+
+          <div class="step6-opt-group text-sm">
+            <div class="step6-opt-row">
+              <span style="color: var(--md-on-surface-variant);">保存先フォルダ</span>
+              <span id="step6-note-folder-info" class="font-semibold">マイボックス</span>
+            </div>
+            <div class="step6-opt-row">
+              <span style="color: var(--md-on-surface-variant);">最終更新日時</span>
+              <span id="step6-note-updated-info" class="font-mono text-xs">-</span>
+            </div>
+            <div class="step6-opt-row">
+              <span style="color: var(--md-on-surface-variant);">総ページ数</span>
+              <span id="step6-note-pages-info" class="font-semibold">1 ページ</span>
+            </div>
+            <div class="step6-opt-row">
+              <span style="color: var(--md-on-surface-variant);">提出ステータス</span>
+              <span id="step6-note-submit-info" class="font-semibold">未提出</span>
+            </div>
+            <div class="step6-opt-row">
+              <span style="color: var(--md-on-surface-variant);">共有授業ノート</span>
+              <span id="step6-note-shared-info" class="font-semibold">個人ノート</span>
+            </div>
+          </div>
+        </div>
+        <div class="px-6 py-3.5 border-t flex items-center justify-end gap-2" style="border-color: var(--md-outline-variant);">
+          <button id="btn-cancel-note-settings" type="button" class="m3-btn m3-btn-outlined" style="height: 38px;">キャンセル</button>
+          <button id="btn-save-note-settings" type="button" class="m3-btn m3-btn-filled" style="height: 38px;">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. 送る > PNG書き出し＆印刷モーダル -->
+    <div id="step6-send-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="send-modal-title">
+      <div class="m3-dialog-surface w-[min(92vw,440px)]">
+        <div class="px-6 py-4 flex items-center justify-between border-b" style="border-color: var(--md-outline-variant);">
+          <div class="flex items-center gap-2.5">
+            <span class="material-symbols-outlined filled" style="color: var(--md-primary);">ios_share</span>
+            <h2 id="send-modal-title" class="text-base font-bold">送る・書き出し</h2>
+          </div>
+          <button id="btn-close-send-modal" type="button" class="m3-icon-btn" aria-label="閉じる">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <div class="p-6 space-y-3">
+          <div class="text-xs leading-relaxed pb-1" style="color: var(--md-on-surface-variant);">
+            現在のページ（用紙・手書き・図形・テキスト・付箋・画像）を1枚の画像へ合成して出力します。
+            <span id="step6-export-res-badge" class="inline-block ml-1 font-bold" style="color: var(--md-primary);"></span>
+          </div>
+
+          <button id="btn-send-download-png" type="button" class="m3-card w-full p-4 flex items-center gap-3.5 text-left cursor-pointer hover:opacity-90">
+            <div class="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
+                 style="background-color: var(--md-primary-container); color: var(--md-on-primary-container);">
+              <span class="material-symbols-outlined">download</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-bold">PNG画像としてダウンロード</div>
+              <div class="text-xs" style="color: var(--md-on-surface-variant);">1枚のCanvasへ合成してデバイスに保存</div>
+            </div>
+            <span class="material-symbols-outlined" style="color: var(--md-on-surface-variant);">chevron_right</span>
+          </button>
+
+          <button id="btn-send-print-page" type="button" class="m3-card w-full p-4 flex items-center gap-3.5 text-left cursor-pointer hover:opacity-90">
+            <div class="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
+                 style="background-color: var(--md-secondary-container); color: var(--md-on-secondary-container);">
+              <span class="material-symbols-outlined">print</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-bold">このページを印刷</div>
+              <div class="text-xs" style="color: var(--md-on-surface-variant);">ブラウザの印刷ダイアログ（PDF保存対応）を起動</div>
+            </div>
+            <span class="material-symbols-outlined" style="color: var(--md-on-surface-variant);">chevron_right</span>
+          </button>
+
+          <!-- [v4.0] #btn-send-print-page の直後 -->
+          <button id="btn-send-download-pdf" type="button" class="m3-card w-full p-4 flex items-center gap-3.5 text-left cursor-pointer hover:opacity-90">
+            <div class="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
+                 style="background-color: var(--md-tertiary-container, var(--md-primary-container)); color: var(--md-on-tertiary-container, var(--md-on-primary-container));">
+              <span class="material-symbols-outlined">picture_as_pdf</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-bold">全ページをPDFで保存</div>
+              <div class="text-xs" style="color: var(--md-on-surface-variant);">非表示レイヤーを除き、全ページをマルチページPDFへ</div>
+            </div>
+            <span class="material-symbols-outlined" style="color: var(--md-on-surface-variant);">chevron_right</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. 文字認識・翻訳パネルモーダル -->
+    <div id="step6-ocr-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="ocr-modal-title">
+      <div class="m3-dialog-surface w-[min(92vw,540px)]">
+        <div class="px-6 py-4 flex items-center justify-between border-b" style="border-color: var(--md-outline-variant);">
+          <div class="flex items-center gap-2.5">
+            <span class="material-symbols-outlined filled" style="color: var(--md-primary);">translate</span>
+            <h2 id="ocr-modal-title" class="text-base font-bold">文字認識・翻訳パネル</h2>
+          </div>
+          <button id="btn-close-ocr-modal" type="button" class="m3-icon-btn" aria-label="閉じる">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <div class="p-6 space-y-4 overflow-y-auto">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold" style="color: var(--md-on-surface-variant);">現在ページから抽出したテキスト</span>
+              <span id="step6-ocr-stats" class="text-xs font-semibold" style="color: var(--md-primary);">0文字</span>
+            </div>
+            <textarea id="step6-ocr-source"
+                      rows="4"
+                      class="w-full p-3 rounded-xl border text-sm outline-none resize-none"
+                      style="background-color: var(--md-surface-container-lowest); border-color: var(--md-outline); color: var(--md-on-surface);"></textarea>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btn-ocr-run-translate" type="button" class="m3-btn m3-btn-filled" style="height: 36px; padding: 0 16px; font-size: 13px;">
+              <span class="material-symbols-outlined" style="font-size: 18px;">g_translate</span>
+              英語へ翻訳プレビュー
+            </button>
+            <button id="btn-ocr-copy-text" type="button" class="m3-btn m3-btn-tonal" style="height: 36px; padding: 0 16px; font-size: 13px;">
+              <span class="material-symbols-outlined" style="font-size: 18px;">content_copy</span>
+              テキストをコピー
+            </button>
+            <button id="btn-ocr-insert-box" type="button" class="m3-btn m3-btn-outlined" style="height: 36px; padding: 0 14px; font-size: 13px;">
+              翻訳結果をノートに挿入
+            </button>
+          </div>
+
+          <div class="space-y-1.5">
+            <span class="text-xs font-bold" style="color: var(--md-on-surface-variant);">翻訳・解析結果</span>
+            <div id="step6-ocr-result"
+                 class="p-3.5 rounded-xl border text-sm min-h-[76px] whitespace-pre-wrap leading-relaxed"
+                 style="background-color: var(--md-surface-container-low); border-color: var(--md-outline-variant);">
+              「英語へ翻訳プレビュー」を押すと結果が表示されます。
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7. カスタマイズモーダル（Material Design 3 の4色テーマ切替＋ライト／ダーク） -->
+    <div id="step6-customize-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="customize-modal-title">
+      <div class="m3-dialog-surface w-[min(92vw,460px)]">
+        <div class="px-6 py-4 flex items-center justify-between border-b" style="border-color: var(--md-outline-variant);">
+          <div class="flex items-center gap-2.5">
+            <span class="material-symbols-outlined filled" style="color: var(--md-primary);">palette</span>
+            <h2 id="customize-modal-title" class="text-base font-bold">カスタマイズ（Material You）</h2>
+          </div>
+          <button id="btn-close-customize-modal" type="button" class="m3-icon-btn" aria-label="閉じる">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+        <div class="p-6 space-y-5 overflow-y-auto">
+          <!-- 4色テーマ切替 -->
+          <div class="space-y-2.5">
+            <div class="text-xs font-bold" style="color: var(--md-on-surface-variant);">Material Design 3 テーマカラー</div>
+            <div id="step6-theme-cards" class="grid grid-cols-2 gap-3">
+              <button type="button" class="m3-card p-3.5 flex items-center gap-3 text-left cursor-pointer" data-custom-theme="crimson">
+                <span class="w-8 h-8 rounded-full flex-shrink-0 shadow-sm" style="background: #B5242B;"></span>
+                <div>
+                  <div class="text-sm font-bold">Crimson</div>
+                  <div class="text-[11px]" style="color: var(--md-on-surface-variant);">標準クリムゾン</div>
+                </div>
+              </button>
+              <button type="button" class="m3-card p-3.5 flex items-center gap-3 text-left cursor-pointer" data-custom-theme="indigo">
+                <span class="w-8 h-8 rounded-full flex-shrink-0 shadow-sm" style="background: #3B5BA9;"></span>
+                <div>
+                  <div class="text-sm font-bold">Indigo</div>
+                  <div class="text-[11px]" style="color: var(--md-on-surface-variant);">インディゴブルー</div>
+                </div>
+              </button>
+              <button type="button" class="m3-card p-3.5 flex items-center gap-3 text-left cursor-pointer" data-custom-theme="teal">
+                <span class="w-8 h-8 rounded-full flex-shrink-0 shadow-sm" style="background: #006A6A;"></span>
+                <div>
+                  <div class="text-sm font-bold">Teal</div>
+                  <div class="text-[11px]" style="color: var(--md-on-surface-variant);">アカデミックティール</div>
+                </div>
+              </button>
+              <button type="button" class="m3-card p-3.5 flex items-center gap-3 text-left cursor-pointer" data-custom-theme="violet">
+                <span class="w-8 h-8 rounded-full flex-shrink-0 shadow-sm" style="background: #6750A4;"></span>
+                <div>
+                  <div class="text-sm font-bold">Violet</div>
+                  <div class="text-[11px]" style="color: var(--md-on-surface-variant);">M3 バイオレット</div>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <!-- ライト / ダークモード切替 -->
+          <div class="space-y-2">
+            <div class="text-xs font-bold" style="color: var(--md-on-surface-variant);">外観モード</div>
+            <div class="m3-segment w-full" id="step6-mode-segment" role="group">
+              <button type="button" class="m3-segment-btn flex-1" data-custom-mode="light">
+                <span class="material-symbols-outlined">light_mode</span>
+                ライトモード
+              </button>
+              <button type="button" class="m3-segment-btn flex-1" data-custom-mode="dark">
+                <span class="material-symbols-outlined">dark_mode</span>
+                ダークモード
+              </button>
+            </div>
+          </div>
+
+          <!-- ペンプリセット初期化 -->
+          <div class="pt-1 flex items-center justify-between p-3.5 rounded-xl border"
+               style="background-color: var(--md-surface-container-low); border-color: var(--md-outline-variant);">
+            <div>
+              <div class="text-xs font-bold">ペンプリセット（5種）を初期化</div>
+              <div class="text-[11px]" style="color: var(--md-on-surface-variant);">黒・赤・グレー・緑・ピンクを初期設定に戻します</div>
+            </div>
+            <button id="btn-custom-reset-pens" type="button" class="m3-btn m3-btn-outlined" style="height: 34px; padding: 0 12px; font-size: 12px;">
+              初期化
+            </button>
+          </div>
+        </div>
+        <div class="px-6 py-3.5 border-t flex justify-end" style="border-color: var(--md-outline-variant);">
+          <button id="btn-done-customize-modal" type="button" class="m3-btn m3-btn-filled" style="height: 38px;">完了</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 8. ページジャンプモーダル（ジャンプ設定ON時） -->
+    <div id="step6-jump-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="jump-modal-title">
+      <div class="m3-dialog-surface w-[min(90vw,360px)] p-6 space-y-4">
+        <div class="flex items-center gap-2.5">
+          <span class="material-symbols-outlined filled" style="color: var(--md-primary);">low_priority</span>
+          <h2 id="jump-modal-title" class="text-base font-bold">ページジャンプ</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="step6-jump-page-input"
+                 type="number"
+                 min="1"
+                 class="flex-1 h-10 px-3 rounded-xl border text-sm font-bold text-center outline-none"
+                 style="background-color: var(--md-surface-container-lowest); border-color: var(--md-outline); color: var(--md-on-surface);" />
+          <span id="step6-jump-max-label" class="text-sm font-semibold" style="color: var(--md-on-surface-variant);">/ 1 ページ</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <button id="btn-jump-first" type="button" class="m3-btn m3-btn-tonal flex-1" style="height: 36px; font-size: 12.5px;">最初のページ</button>
+          <button id="btn-jump-last" type="button" class="m3-btn m3-btn-tonal flex-1" style="height: 36px; font-size: 12.5px;">最後のページ</button>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="btn-cancel-jump" type="button" class="m3-btn m3-btn-outlined" style="height: 36px;">キャンセル</button>
+          <button id="btn-exec-jump" type="button" class="m3-btn m3-btn-filled" style="height: 36px;">移動</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 9. ログアウト確認ダイアログ（confirm()不使用） -->
+    <div id="step6-logout-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="logout-modal-title">
+      <div class="m3-dialog-surface w-[min(90vw,400px)] p-6 space-y-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+               style="background-color: var(--md-error-container); color: var(--md-on-error-container);">
+            <span class="material-symbols-outlined">logout</span>
+          </div>
+          <div>
+            <h2 id="logout-modal-title" class="text-base font-bold">ログアウトしますか？</h2>
+            <p class="text-xs mt-1 leading-relaxed" style="color: var(--md-on-surface-variant);">
+              編集中のノートは自動的に保存されます。ログアウト後はホーム画面へ戻ります。
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="btn-cancel-logout" type="button" class="m3-btn m3-btn-outlined" style="height: 38px;">キャンセル</button>
+          <button id="btn-confirm-logout" type="button" class="m3-btn"
+                  style="height: 38px; background-color: var(--md-error); color: var(--md-on-error);">
+            ログアウト
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 10. AmiMoji ClassRoom について ダイアログ -->
+    <div id="step6-about-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
+      <div class="m3-dialog-surface w-[min(92vw,420px)] p-6 space-y-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-2xl flex items-center justify-center shadow-md flex-shrink-0"
+               style="background: linear-gradient(145deg, #C62828, #9E1B20);">
+            <svg viewBox="0 0 36 36" class="w-7 h-7" fill="none" aria-hidden="true">
+              <path d="M8.5 26.5C11.5 20 14.8 12.5 17.5 8.2C18.1 7.4 19 7.4 19.5 8.3C21.5 13 23.4 20 25.1 25.8C25.8 27.5 27.3 27.5 28.8 25.5"
+                    stroke="#FFFFFF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M7.5 20C13.2 17.8 20.4 16.4 28 16" stroke="#FFDAD8" stroke-width="1.9" stroke-linecap="round" />
+              <path d="M24.8 7.5L28.5 9.2L26.8 12.7" stroke="#FFDAD8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div>
+            <h2 id="about-modal-title" class="text-base font-bold">AmiMoji ClassRoom</h2>
+            <div class="text-xs font-semibold" style="color: var(--md-primary);">Material Design 3 Web Edition — v6.0.0</div>
+          </div>
+        </div>
+
+        <div class="step6-opt-group text-xs">
+          <div class="step6-opt-row" style="min-height: 40px;">
+            <span style="color: var(--md-on-surface-variant);">ログインユーザー</span>
+            <span id="about-user-info" class="font-semibold">ゲストユーザー</span>
+          </div>
+          <div class="step6-opt-row" style="min-height: 40px;">
+            <span style="color: var(--md-on-surface-variant);">登録ノート数</span>
+            <span id="about-notes-info" class="font-semibold">0 件</span>
+          </div>
+          <div class="step6-opt-row" style="min-height: 40px;">
+            <span style="color: var(--md-on-surface-variant);">ローカル保存容量</span>
+            <span id="about-storage-info" class="font-mono font-semibold">0 KB</span>
+          </div>
+          <div class="step6-opt-row" style="min-height: 40px;">
+            <span style="color: var(--md-on-surface-variant);">構成</span>
+            <span class="font-semibold">Modular PWA (Vanilla JS + M3)</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button id="btn-about-reset-all" type="button" class="m3-btn m3-btn-outlined"
+                  style="height: 36px; padding: 0 12px; font-size: 12px; color: var(--md-error); border-color: var(--md-error);">
+            全データ初期化
+          </button>
+          <button id="btn-close-about-modal" type="button" class="m3-btn m3-btn-filled" style="height: 38px;">閉じる</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 処理中のウェイト表示オーバーレイ -->
+    <div id="step6-wait-overlay" class="hidden" role="alert" aria-busy="true">
+      <div class="m3-card px-6 py-5 flex items-center gap-4 shadow-xl" style="background-color: var(--md-surface-container-high);">
+        <span class="material-symbols-outlined is-spinning" style="font-size: 28px; color: var(--md-primary);">progress_activity</span>
+        <span id="step6-wait-message" class="text-sm font-bold">処理中...</span>
+      </div>
+    </div>
+
+    <!-- 印刷出力用コンテナ -->
+    <div id="step6-print-sheet" class="hidden">
+      <img id="step6-print-img" alt="印刷用ページ画像" />
+    </div>
+
+    <!-- =======================================================================
+         Step 1 動作確認用・M3 デザインシステム＆状態プレビューパネル
+         ※ Step 2（HOME VIEW）または Step 3（EDITOR VIEW）が差し込まれると
+            initApp() により自動的に非表示になります。
+         ======================================================================= -->
+    <main id="step1-foundation-shell" class="h-full w-full overflow-y-auto p-6 md:p-10">
+      <div class="max-w-5xl mx-auto space-y-6">
+
+        <!-- ヘッダーバナー -->
+        <header class="m3-card p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm"
+                 style="background-color: var(--md-primary); color: var(--md-on-primary);">
+              <span class="material-symbols-outlined filled" style="font-size: 28px;">edit_note</span>
+            </div>
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-xl font-bold tracking-tight">AmiMoji ClassRoom</h1>
+                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full"
+                      style="background-color: var(--md-primary-container); color: var(--md-on-primary-container);">
+                  Step 1 / 6 — Foundation Ready
+                </span>
+              </div>
+              <p class="text-sm mt-1" style="color: var(--md-on-surface-variant);">
+                Material Design 3 デザインシステム・AppState 初期データ・localStorage 永続化・スロット構成
+              </p>
+            </div>
+          </div>
+
+          <!-- テーマ＆ライト/ダーク切替コントロール -->
+          <div class="flex items-center gap-3 flex-wrap">
+            <div class="m3-pill" aria-label="テーマカラー切替">
+              <button class="m3-theme-dot" data-theme-pick="crimson" style="background:#B5242B" title="Crimson"></button>
+              <button class="m3-theme-dot" data-theme-pick="indigo"  style="background:#3B5BA9" title="Indigo"></button>
+              <button class="m3-theme-dot" data-theme-pick="teal"    style="background:#006A6A" title="Teal"></button>
+              <button class="m3-theme-dot" data-theme-pick="violet"  style="background:#6750A4" title="Violet"></button>
+            </div>
+            <div class="m3-segment" id="step1-mode-segment" role="group" aria-label="表示モード切替">
+              <button class="m3-segment-btn" data-mode-pick="light">
+                <span class="material-symbols-outlined">light_mode</span>ライト
+              </button>
+              <button class="m3-segment-btn" data-mode-pick="dark">
+                <span class="material-symbols-outlined">dark_mode</span>ダーク
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- M3 コンポーネント動作確認カード -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="m3-card p-6 space-y-5">
+            <div class="flex items-center gap-2">
+              <span class="material-symbols-outlined" style="color: var(--md-primary);">palette</span>
+              <h2 class="text-base font-bold">M3 コンポーネント検証</h2>
+            </div>
+
+            <!-- トグルスイッチ -->
+            <div class="flex items-center justify-between py-2 border-b" style="border-color: var(--md-outline-variant);">
+              <div>
+                <div class="text-sm font-medium">最近使ったノートのタブ (.m3-switch)</div>
+                <div class="text-xs" style="color: var(--md-on-surface-variant);">AppState.systemOptions.showRecentTabs と同期</div>
+              </div>
+              <label class="m3-switch">
+                <input type="checkbox" id="step1-demo-switch" />
+                <span class="m3-switch-track"><span class="m3-switch-thumb"></span></span>
+              </label>
+            </div>
+
+            <!-- セグメントボタン -->
+            <div class="flex items-center justify-between py-2 border-b" style="border-color: var(--md-outline-variant);">
+              <div>
+                <div class="text-sm font-medium">コマンドボタン位置 (.m3-segment)</div>
+                <div class="text-xs" style="color: var(--md-on-surface-variant);">システムオプション連動テスト</div>
+              </div>
+              <div class="m3-segment" id="step1-cmd-segment">
+                <button class="m3-segment-btn" data-pos="left">左</button>
+                <button class="m3-segment-btn" data-pos="right">右</button>
+              </div>
+            </div>
+
+            <!-- フローティングピルバー（ペンプリセット5種プレビュー） -->
+            <div class="space-y-2">
+              <div class="text-sm font-medium">ペンプリセット5種 (.m3-pill)</div>
+              <div id="step1-pen-pill" class="m3-pill flex-wrap"></div>
+            </div>
+
+            <!-- スナックバー＆永続化テスト -->
+            <div class="flex items-center gap-2 flex-wrap pt-2">
+              <button id="step1-btn-snack" class="m3-btn m3-btn-filled">
+                <span class="material-symbols-outlined">notifications_active</span>
+                スナックバーテスト
+              </button>
+              <button id="step1-btn-reset" class="m3-btn m3-btn-outlined">
+                <span class="material-symbols-outlined">restart_alt</span>
+                初期データに戻す
+              </button>
+            </div>
+          </div>
+
+          <!-- AppState 状態サマリーカード -->
+          <div class="m3-card p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined" style="color: var(--md-primary);">database</span>
+                <h2 class="text-base font-bold">AppState 初期データ概要</h2>
+              </div>
+              <span id="step1-user-badge" class="text-xs px-2.5 py-1 rounded-full font-medium"
+                    style="background-color: var(--md-secondary-container); color: var(--md-on-secondary-container);"></span>
+            </div>
+
+            <div id="step1-state-summary" class="grid grid-cols-3 gap-3 text-center"></div>
+
+            <div class="space-y-1.5">
+              <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--md-on-surface-variant);">
+                サイドバーフォルダ階層（AppState.folders）
+              </div>
+              <div id="step1-folder-tree" class="text-sm rounded-xl p-3 max-h-52 overflow-y-auto space-y-1"
+                   style="background-color: var(--md-surface-container); border: 1px solid var(--md-outline-variant);"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 後続ステップのスロット構成確認 -->
+        <section class="m3-card p-5">
+          <div class="flex items-center gap-2 mb-3">
+            <span class="material-symbols-outlined" style="color: var(--md-primary);">extension</span>
+            <h2 class="text-sm font-bold">定義済みスロット一覧（Step 2 〜 Step 6 準備完了）</h2>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+            <div class="p-3 rounded-xl" style="background-color: var(--md-surface-container);">
+              <div class="font-bold">Step 2</div>
+              <div style="color: var(--md-on-surface-variant);">ホーム画面・フォルダ階層・ノート一覧</div>
+            </div>
+            <div class="p-3 rounded-xl" style="background-color: var(--md-surface-container);">
+              <div class="font-bold">Step 3</div>
+              <div style="color: var(--md-on-surface-variant);">エディタ画面・タブバー・用紙キャンバス</div>
+            </div>
+            <div class="p-3 rounded-xl" style="background-color: var(--md-surface-container);">
+              <div class="font-bold">Step 4</div>
+              <div style="color: var(--md-on-surface-variant);">手書き描画・消しゴム・Undo/Redo</div>
+            </div>
+            <div class="p-3 rounded-xl" style="background-color: var(--md-surface-container);">
+              <div class="font-bold">Step 5</div>
+              <div style="color: var(--md-on-surface-variant);">テキスト・選択・画像・音声メディア</div>
+            </div>
+            <div class="p-3 rounded-xl" style="background-color: var(--md-surface-container);">
+              <div class="font-bold">Step 6</div>
+              <div style="color: var(--md-on-surface-variant);">システムオプション・提出/配布・モーダル</div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Material Design 3 スナックバー表示コンテナ -->
+  <div id="m3-snackbar-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- =========================================================================
+       アプリケーションメインスクリプト（Vanilla JS）
+       ========================================================================= -->
+
+  <script defer src="./js/state.js"></script>
+  <script defer src="./js/home.js"></script>
+  <script defer src="./js/editor-core.js"></script>
+  <script defer src="./js/editor-draw.js"></script>
+  <script defer src="./js/editor-objects.js"></script>
+  <script defer src="./js/modals-assist.js"></script>
+  <script defer src="./js/features-layers-pdf-camera.js"></script>
+  <script defer src="./js/features-multitouch-ipad.js"></script>
+  <script defer src="./js/features-perf-ui.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>

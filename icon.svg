@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="amimoji-bg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D9383A" />
+      <stop offset="52%" stop-color="#B5242B" />
+      <stop offset="100%" stop-color="#871419" />
+    </linearGradient>
+    <radialGradient id="amimoji-sheen" cx="0.28" cy="0.22" r="0.65">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+    <filter id="amimoji-shadow" x="48" y="68" width="416" height="390" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#4A0006" flood-opacity="0.34" />
+    </filter>
+  </defs>
+
+  <!-- Material 3 Tonal Squircle Base -->
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#amimoji-bg)" />
+  <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#amimoji-sheen)" />
+  <rect x="20" y="20" width="472" height="472" rx="112" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="4" />
+
+  <!-- Subtle M3 Tonal Bubble -->
+  <circle cx="372" cy="144" r="84" fill="#FFDAD8" fill-opacity="0.11" />
+
+  <!-- Calligraphic "A" + Brush Flourish (MetaMoJi heritage + Material 3) -->
+  <g filter="url(#amimoji-shadow)">
+    <!-- Continuous calligraphic A sweep -->
+    <path d="M118 378 C158 286 206 178 248 116 C255 106 268 106 274 118 C302 184 328 284 352 368 C362 392 384 392 406 364"
+          stroke="#FFFFFF" stroke-width="38" stroke-linecap="round" stroke-linejoin="round" />
+    <!-- Expressive calligraphic crossbar / ribbon swoosh -->
+    <path d="M104 282 C186 250 288 232 396 226"
+          stroke="#FFDAD8" stroke-width="26" stroke-linecap="round" />
+    <!-- Stylus / nib glint -->
+    <path d="M350 104 L402 128 L378 178"
+          stroke="#FFDAD8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>
