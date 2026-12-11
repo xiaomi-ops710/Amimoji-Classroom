@@ -1,24 +1,16 @@
-const CACHE_NAME = 'amimoji-classroom-v6.0.0';
+const CACHE_NAME = 'amimoji-classroom-v8.0.0';
 
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './style.css',
-  './icon.svg',
-  './icon-192.png',
-  './icon-512.png',
-  './apple-touch-icon.png',
-  './state.js',
-  './home.js',
-  './editor-core.js',
-  './editor-draw.js',
-  './editor-objects.js',
-  './modals-assist.js',
-  './features-layers-pdf-camera.js',
-  './features-multitouch-ipad.js',
-  './features-perf-ui.js',
-  './app.js',
+  './css/style.css',
+  './js/core.js',
+  './js/app.js',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/apple-touch-icon.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -38,10 +30,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
-
   const url = new URL(req.url);
-
-  // Same-origin app shell: cache-first with background refresh
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(req).then((cached) => {
@@ -57,8 +46,6 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-
-  // External CDN / Fonts: network-first, fallback to cache if offline
   event.respondWith(
     fetch(req).then((res) => {
       if (res && res.ok) {

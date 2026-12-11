@@ -18,7 +18,8 @@
   <!-- Google Fonts (Noto Sans JP & Material Symbols Outlined) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" /></noscript>
 
   <!-- Tailwind CSS CDN & M3 Token Binding -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -63,8 +64,80 @@
   </script>
 
   <link rel="stylesheet" href="./style.css" />
+  <style>
+    #v7-splash {
+      position: fixed; inset: 0; z-index: 9999;
+      background: #FFFFFF;
+      display: flex; align-items: center; justify-content: center;
+      transition: opacity 260ms ease;
+    }
+    :root[data-mode="dark"] #v7-splash { background: #1A1111; }
+    #v7-splash.is-hide { opacity: 0; pointer-events: none; }
+    #v7-splash-brand {
+      display: flex; flex-direction: column; align-items: center; gap: 18px;
+      animation: v7BrandIn 240ms ease-out both;
+    }
+    #v7-splash.is-loading #v7-splash-brand { display: none; }
+    #v7-splash-loader { display: none; }
+    #v7-splash.is-loading #v7-splash-loader {
+      display: flex; align-items: center; justify-content: center;
+      animation: v7BrandIn 180ms ease-out both;
+    }
+    .v7-splash-title {
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans JP", sans-serif;
+      font-size: 23px; font-weight: 300; letter-spacing: 0.02em;
+    }
+    .v7-splash-title b { font-weight: 400; color: #D9383A; }
+    .v7-splash-title span { color: #6E6E73; }
+    .v7-spinner {
+      width: 28px; height: 28px; border-radius: 50%;
+      border: 2.5px solid rgba(110,110,115,0.22);
+      border-top-color: #6E6E73;
+      animation: v7Spin 0.8s linear infinite;
+    }
+    @keyframes v7BrandIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+    @keyframes v7Spin { to { transform: rotate(360deg); } }
+  </style>
 </head>
 <body class="h-screen w-screen overflow-hidden antialiased">
+  <!-- [v7.0] 起動時即座に表示される2秒スプラッシュ（ロゴ＋タイトル → ローディング） -->
+  <div id="v7-splash" aria-label="AmiMoji ClassRoom 起動中">
+    <div id="v7-splash-brand">
+      <svg viewBox="0 0 512 512" width="96" height="96" fill="none" aria-hidden="true" style="filter: drop-shadow(0 8px 18px rgba(181,36,43,0.24));">
+        <defs>
+          <linearGradient id="v7sp-bg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#E53935" />
+            <stop offset="55%" stop-color="#B5242B" />
+            <stop offset="100%" stop-color="#871419" />
+          </linearGradient>
+        </defs>
+        <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#v7sp-bg)" />
+        <path d="M118 378 C158 286 206 178 248 116 C255 106 268 106 274 118 C302 184 328 284 352 368 C362 392 384 392 406 364"
+              stroke="#FFFFFF" stroke-width="38" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M104 282 C186 250 288 232 396 226" stroke="#FFDAD8" stroke-width="26" stroke-linecap="round" />
+        <path d="M350 104 L402 128 L378 178" stroke="#FFDAD8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <div class="v7-splash-title"><b>AmiMoji</b> <span>ClassRoom</span></div>
+    </div>
+    <div id="v7-splash-loader"><div class="v7-spinner" role="progressbar" aria-label="読み込み中"></div></div>
+  </div>
+  <script>
+    (function(){
+      var t0 = performance.now();
+      var el = document.getElementById('v7-splash');
+      if (!el) return;
+      setTimeout(function(){ el.classList.add('is-loading'); }, 950);
+      window.__v7HideSplash = function(){
+        var wait = Math.max(0, 2000 - (performance.now() - t0));
+        setTimeout(function(){
+          el.classList.add('is-hide');
+          setTimeout(function(){ el.remove(); }, 280);
+        }, wait);
+      };
+      // 万一 initApp が遅延しても最大2.8秒で自動解除
+      setTimeout(window.__v7HideSplash, 2800);
+    })();
+  </script>
 
   <!-- =========================================================================
        アプリケーション・ルートシェル
@@ -2123,15 +2196,16 @@
        アプリケーションメインスクリプト（Vanilla JS）
        ========================================================================= -->
 
-  <script defer src="./state.js"></script>
-  <script defer src="./home.js"></script>
-  <script defer src="./editor-core.js"></script>
-  <script defer src="./editor-draw.js"></script>
-  <script defer src="./editor-objects.js"></script>
-  <script defer src="./modals-assist.js"></script>
-  <script defer src="./features-layers-pdf-camera.js"></script>
-  <script defer src="./features-multitouch-ipad.js"></script>
-  <script defer src="./features-perf-ui.js"></script>
+  <script defer src="./core.js"></script>
   <script defer src="./app.js"></script>
+
+  <!-- [v8.0] 外部アプリからの画像／PDFドロップ受け入れオーバーレイ -->
+  <div id="v8-drop-overlay" class="hidden" aria-hidden="true">
+    <div class="v8-drop-card">
+      <span class="material-symbols-outlined" style="font-size: 44px; color: var(--md-primary);">add_photo_alternate</span>
+      <div class="text-base font-bold">ここにドロップして挿入</div>
+      <div class="text-xs" style="color: var(--md-on-surface-variant);">画像・PDFを現在のページに追加します</div>
+    </div>
+  </div>
 </body>
 </html>
