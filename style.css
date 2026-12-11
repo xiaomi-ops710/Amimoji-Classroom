@@ -1,0 +1,2417 @@
+    /* =========================================================================
+       1. Material Design 3 (Material You) デザイントークン & カラーシステム
+       html[data-theme="crimson|indigo|teal|violet"][data-mode="light|dark"]
+       を切り替えるだけでアプリ全体の配色が動的に変化します。
+       ========================================================================= */
+
+    :root {
+      /* --- 共通シェイプ・エレベーション・モーション --- */
+      --md-shape-xs: 4px;
+      --md-shape-sm: 8px;
+      --md-shape-md: 12px;
+      --md-shape-lg: 16px;
+      --md-shape-xl: 28px;
+      --md-shape-full: 9999px;
+
+      --md-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+      --md-ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+
+      --md-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.12), 0 1px 3px 1px rgba(0, 0, 0, 0.08);
+      --md-elevation-2: 0 2px 6px 2px rgba(0, 0, 0, 0.10), 0 1px 2px rgba(0, 0, 0, 0.14);
+      --md-elevation-3: 0 4px 12px 3px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.16);
+      --md-elevation-4: 0 8px 24px 6px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.18);
+
+      --md-scrim: rgba(0, 0, 0, 0.42);
+      --md-state-hover: 0.08;
+      --md-state-pressed: 0.12;
+    }
+
+    /* ---------------------------------------------------------
+       Theme 1: Crimson（AmiMoJi シグネチャー・クリムゾン）
+       --------------------------------------------------------- */
+    :root[data-theme="crimson"][data-mode="light"] {
+      --md-primary: #B5242B;
+      --md-on-primary: #FFFFFF;
+      --md-primary-container: #FFDAD8;
+      --md-on-primary-container: #410006;
+
+      --md-secondary: #775655;
+      --md-on-secondary: #FFFFFF;
+      --md-secondary-container: #FFDAD8;
+      --md-on-secondary-container: #2C1514;
+
+      --md-tertiary: #755A2F;
+      --md-on-tertiary: #FFFFFF;
+      --md-tertiary-container: #FFDEAE;
+      --md-on-tertiary-container: #281800;
+
+      --md-error: #BA1A1A;
+      --md-on-error: #FFFFFF;
+      --md-error-container: #FFDAD6;
+      --md-on-error-container: #410002;
+
+      --md-surface: #FFF8F7;
+      --md-surface-dim: #E8D6D5;
+      --md-surface-bright: #FFF8F7;
+      --md-surface-container-lowest: #FFFFFF;
+      --md-surface-container-low: #FDF1F0;
+      --md-surface-container: #F7EAE9;
+      --md-surface-container-high: #F1E4E3;
+      --md-surface-container-highest: #EBDDDD;
+
+      --md-on-surface: #221919;
+      --md-on-surface-variant: #534342;
+      --md-outline: #857372;
+      --md-outline-variant: #D8C2C0;
+
+      --md-inverse-surface: #382E2D;
+      --md-inverse-on-surface: #FFEDEB;
+      --md-inverse-primary: #FFB3B0;
+      --md-success: #1E7E45;
+      --md-success-container: #D3F5DF;
+    }
+
+    :root[data-theme="crimson"][data-mode="dark"] {
+      --md-primary: #FFB3B0;
+      --md-on-primary: #68000E;
+      --md-primary-container: #930517;
+      --md-on-primary-container: #FFDAD8;
+
+      --md-secondary: #E7BDBA;
+      --md-on-secondary: #442928;
+      --md-secondary-container: #5D3F3E;
+      --md-on-secondary-container: #FFDAD8;
+
+      --md-tertiary: #E5C18D;
+      --md-on-tertiary: #422C05;
+      --md-tertiary-container: #5B421A;
+      --md-on-tertiary-container: #FFDEAE;
+
+      --md-error: #FFB4AB;
+      --md-on-error: #690005;
+      --md-error-container: #93000A;
+      --md-on-error-container: #FFDAD6;
+
+      --md-surface: #1A1111;
+      --md-surface-dim: #1A1111;
+      --md-surface-bright: #423736;
+      --md-surface-container-lowest: #140C0C;
+      --md-surface-container-low: #221919;
+      --md-surface-container: #271D1D;
+      --md-surface-container-high: #322827;
+      --md-surface-container-highest: #3D3232;
+
+      --md-on-surface: #F0DFDE;
+      --md-on-surface-variant: #D8C2C0;
+      --md-outline: #A08C8B;
+      --md-outline-variant: #534342;
+
+      --md-inverse-surface: #F0DFDE;
+      --md-inverse-on-surface: #382E2D;
+      --md-inverse-primary: #B5242B;
+      --md-success: #79DA9B;
+      --md-success-container: #0D5229;
+    }
+
+    /* ---------------------------------------------------------
+       Theme 2: Indigo（知的なインディゴブルー）
+       --------------------------------------------------------- */
+    :root[data-theme="indigo"][data-mode="light"] {
+      --md-primary: #3B5BA9;
+      --md-on-primary: #FFFFFF;
+      --md-primary-container: #DAE2FF;
+      --md-on-primary-container: #001847;
+
+      --md-secondary: #585E71;
+      --md-on-secondary: #FFFFFF;
+      --md-secondary-container: #DCE2F9;
+      --md-on-secondary-container: #151B2C;
+
+      --md-tertiary: #735471;
+      --md-on-tertiary: #FFFFFF;
+      --md-tertiary-container: #FED7F9;
+      --md-on-tertiary-container: #2B122B;
+
+      --md-error: #BA1A1A;
+      --md-on-error: #FFFFFF;
+      --md-error-container: #FFDAD6;
+      --md-on-error-container: #410002;
+
+      --md-surface: #FAF8FF;
+      --md-surface-dim: #DAD9E0;
+      --md-surface-bright: #FAF8FF;
+      --md-surface-container-lowest: #FFFFFF;
+      --md-surface-container-low: #F4F3FA;
+      --md-surface-container: #EEEDF4;
+      --md-surface-container-high: #E8E7EF;
+      --md-surface-container-highest: #E2E2E9;
+
+      --md-on-surface: #1A1B20;
+      --md-on-surface-variant: #44464F;
+      --md-outline: #757780;
+      --md-outline-variant: #C5C6D0;
+
+      --md-inverse-surface: #2F3036;
+      --md-inverse-on-surface: #F1F0F7;
+      --md-inverse-primary: #B2C5FF;
+      --md-success: #1E7E45;
+      --md-success-container: #D3F5DF;
+    }
+
+    :root[data-theme="indigo"][data-mode="dark"] {
+      --md-primary: #B2C5FF;
+      --md-on-primary: #002B73;
+      --md-primary-container: #1F428F;
+      --md-on-primary-container: #DAE2FF;
+
+      --md-secondary: #C0C6DD;
+      --md-on-secondary: #2A3042;
+      --md-secondary-container: #404659;
+      --md-on-secondary-container: #DCE2F9;
+
+      --md-tertiary: #E1BBDD;
+      --md-on-tertiary: #422741;
+      --md-tertiary-container: #5A3D59;
+      --md-on-tertiary-container: #FED7F9;
+
+      --md-error: #FFB4AB;
+      --md-on-error: #690005;
+      --md-error-container: #93000A;
+      --md-on-error-container: #FFDAD6;
+
+      --md-surface: #121318;
+      --md-surface-dim: #121318;
+      --md-surface-bright: #38393F;
+      --md-surface-container-lowest: #0D0E13;
+      --md-surface-container-low: #1A1B20;
+      --md-surface-container: #1E1F25;
+      --md-surface-container-high: #282A2F;
+      --md-surface-container-highest: #33343A;
+
+      --md-on-surface: #E2E2E9;
+      --md-on-surface-variant: #C5C6D0;
+      --md-outline: #8F909A;
+      --md-outline-variant: #44464F;
+
+      --md-inverse-surface: #E2E2E9;
+      --md-inverse-on-surface: #2F3036;
+      --md-inverse-primary: #3B5BA9;
+      --md-success: #79DA9B;
+      --md-success-container: #0D5229;
+    }
+
+    /* ---------------------------------------------------------
+       Theme 3: Teal（集中力を高めるアカデミック・ティール）
+       --------------------------------------------------------- */
+    :root[data-theme="teal"][data-mode="light"] {
+      --md-primary: #006A6A;
+      --md-on-primary: #FFFFFF;
+      --md-primary-container: #9CF1F0;
+      --md-on-primary-container: #002020;
+
+      --md-secondary: #4A6363;
+      --md-on-secondary: #FFFFFF;
+      --md-secondary-container: #CCE8E7;
+      --md-on-secondary-container: #051F1F;
+
+      --md-tertiary: #4B607C;
+      --md-on-tertiary: #FFFFFF;
+      --md-tertiary-container: #D3E4FF;
+      --md-on-tertiary-container: #041C35;
+
+      --md-error: #BA1A1A;
+      --md-on-error: #FFFFFF;
+      --md-error-container: #FFDAD6;
+      --md-on-error-container: #410002;
+
+      --md-surface: #F4FBF9;
+      --md-surface-dim: #D5DBDA;
+      --md-surface-bright: #F4FBF9;
+      --md-surface-container-lowest: #FFFFFF;
+      --md-surface-container-low: #EEF5F4;
+      --md-surface-container: #E9EFEE;
+      --md-surface-container-high: #E3E9E8;
+      --md-surface-container-highest: #DDE4E3;
+
+      --md-on-surface: #161D1D;
+      --md-on-surface-variant: #3F4948;
+      --md-outline: #6F7979;
+      --md-outline-variant: #BEC9C8;
+
+      --md-inverse-surface: #2B3231;
+      --md-inverse-on-surface: #ECF2F1;
+      --md-inverse-primary: #80D5D4;
+      --md-success: #1E7E45;
+      --md-success-container: #D3F5DF;
+    }
+
+    :root[data-theme="teal"][data-mode="dark"] {
+      --md-primary: #80D5D4;
+      --md-on-primary: #003737;
+      --md-primary-container: #004F4F;
+      --md-on-primary-container: #9CF1F0;
+
+      --md-secondary: #B0CCCB;
+      --md-on-secondary: #1B3534;
+      --md-secondary-container: #324B4B;
+      --md-on-secondary-container: #CCE8E7;
+
+      --md-tertiary: #B3C8E8;
+      --md-on-tertiary: #1C314B;
+      --md-tertiary-container: #334863;
+      --md-on-tertiary-container: #D3E4FF;
+
+      --md-error: #FFB4AB;
+      --md-on-error: #690005;
+      --md-error-container: #93000A;
+      --md-on-error-container: #FFDAD6;
+
+      --md-surface: #0E1514;
+      --md-surface-dim: #0E1514;
+      --md-surface-bright: #343A3A;
+      --md-surface-container-lowest: #090F0F;
+      --md-surface-container-low: #161D1D;
+      --md-surface-container: #1A2121;
+      --md-surface-container-high: #252B2B;
+      --md-surface-container-highest: #2F3636;
+
+      --md-on-surface: #DDE4E3;
+      --md-on-surface-variant: #BEC9C8;
+      --md-outline: #899392;
+      --md-outline-variant: #3F4948;
+
+      --md-inverse-surface: #DDE4E3;
+      --md-inverse-on-surface: #2B3231;
+      --md-inverse-primary: #006A6A;
+      --md-success: #79DA9B;
+      --md-success-container: #0D5229;
+    }
+
+    /* ---------------------------------------------------------
+       Theme 4: Violet（Material You ベースライン・バイオレット）
+       --------------------------------------------------------- */
+    :root[data-theme="violet"][data-mode="light"] {
+      --md-primary: #6750A4;
+      --md-on-primary: #FFFFFF;
+      --md-primary-container: #EADDFF;
+      --md-on-primary-container: #21005D;
+
+      --md-secondary: #625B71;
+      --md-on-secondary: #FFFFFF;
+      --md-secondary-container: #E8DEF8;
+      --md-on-secondary-container: #1D192B;
+
+      --md-tertiary: #7D5260;
+      --md-on-tertiary: #FFFFFF;
+      --md-tertiary-container: #FFD8E4;
+      --md-on-tertiary-container: #31111D;
+
+      --md-error: #B3261E;
+      --md-on-error: #FFFFFF;
+      --md-error-container: #F9DEDC;
+      --md-on-error-container: #410E0B;
+
+      --md-surface: #FEF7FF;
+      --md-surface-dim: #DED8E1;
+      --md-surface-bright: #FEF7FF;
+      --md-surface-container-lowest: #FFFFFF;
+      --md-surface-container-low: #F7F2FA;
+      --md-surface-container: #F3EDF7;
+      --md-surface-container-high: #ECE6F0;
+      --md-surface-container-highest: #E6E0E9;
+
+      --md-on-surface: #1D1B20;
+      --md-on-surface-variant: #49454F;
+      --md-outline: #79747E;
+      --md-outline-variant: #CAC4D0;
+
+      --md-inverse-surface: #322F35;
+      --md-inverse-on-surface: #F5EFF7;
+      --md-inverse-primary: #D0BCFF;
+      --md-success: #1E7E45;
+      --md-success-container: #D3F5DF;
+    }
+
+    :root[data-theme="violet"][data-mode="dark"] {
+      --md-primary: #D0BCFF;
+      --md-on-primary: #381E72;
+      --md-primary-container: #4F378B;
+      --md-on-primary-container: #EADDFF;
+
+      --md-secondary: #CCC2DC;
+      --md-on-secondary: #332D41;
+      --md-secondary-container: #4A4458;
+      --md-on-secondary-container: #E8DEF8;
+
+      --md-tertiary: #EFB8C8;
+      --md-on-tertiary: #492532;
+      --md-tertiary-container: #633B48;
+      --md-on-tertiary-container: #FFD8E4;
+
+      --md-error: #F2B8B5;
+      --md-on-error: #601410;
+      --md-error-container: #8C1D18;
+      --md-on-error-container: #F9DEDC;
+
+      --md-surface: #141218;
+      --md-surface-dim: #141218;
+      --md-surface-bright: #3B383E;
+      --md-surface-container-lowest: #0F0D13;
+      --md-surface-container-low: #1D1B20;
+      --md-surface-container: #211F26;
+      --md-surface-container-high: #2B2930;
+      --md-surface-container-highest: #36343B;
+
+      --md-on-surface: #E6E0E9;
+      --md-on-surface-variant: #CAC4D0;
+      --md-outline: #938F99;
+      --md-outline-variant: #49454F;
+
+      --md-inverse-surface: #E6E0E9;
+      --md-inverse-on-surface: #322F35;
+      --md-inverse-primary: #6750A4;
+      --md-success: #79DA9B;
+      --md-success-container: #0D5229;
+    }
+
+    /* =========================================================================
+       2. グローバルベーススタイル & Material Symbols 設定
+       ========================================================================= */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      font-family: 'Noto Sans JP', system-ui, -apple-system, sans-serif;
+      background-color: var(--md-surface);
+      color: var(--md-on-surface);
+      transition: background-color 220ms var(--md-ease-standard), color 220ms var(--md-ease-standard);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      font-size: 22px;
+      line-height: 1;
+      vertical-align: middle;
+      user-select: none;
+    }
+
+    .material-symbols-outlined.filled {
+      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+    }
+
+    /* M3 カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--md-outline-variant);
+      border-radius: var(--md-shape-full);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--md-outline);
+    }
+
+    /* =========================================================================
+       3. Material Design 3 準拠 UI コンポーネント定義
+       ========================================================================= */
+
+    /* --- 3-1. M3 トグルスイッチ (.m3-switch) ---
+       使用例:
+       <label class="m3-switch">
+         <input type="checkbox" checked />
+         <span class="m3-switch-track">
+           <span class="m3-switch-thumb"></span>
+         </span>
+       </label>
+    */
+    .m3-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .m3-switch input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    .m3-switch-track {
+      position: relative;
+      width: 52px;
+      height: 32px;
+      border-radius: var(--md-shape-full);
+      background-color: var(--md-surface-container-highest);
+      border: 2px solid var(--md-outline);
+      transition:
+        background-color 200ms var(--md-ease-standard),
+        border-color 200ms var(--md-ease-standard);
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .m3-switch-thumb {
+      position: absolute;
+      left: 6px;
+      width: 16px;
+      height: 16px;
+      border-radius: var(--md-shape-full);
+      background-color: var(--md-outline);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition:
+        transform 220ms var(--md-ease-emphasized),
+        width 180ms var(--md-ease-standard),
+        height 180ms var(--md-ease-standard),
+        background-color 200ms var(--md-ease-standard);
+    }
+
+    .m3-switch-thumb::after {
+      content: "";
+      font-family: "Material Symbols Outlined";
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--md-on-primary-container);
+      opacity: 0;
+      transition: opacity 150ms var(--md-ease-standard);
+    }
+
+    .m3-switch:hover .m3-switch-thumb {
+      box-shadow: 0 0 0 8px color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+    }
+
+    .m3-switch:active .m3-switch-thumb {
+      width: 26px;
+      height: 26px;
+    }
+
+    .m3-switch input:checked + .m3-switch-track {
+      background-color: var(--md-primary);
+      border-color: var(--md-primary);
+    }
+
+    .m3-switch input:checked + .m3-switch-track .m3-switch-thumb {
+      width: 24px;
+      height: 24px;
+      background-color: var(--md-on-primary);
+      transform: translateX(16px);
+    }
+
+    .m3-switch input:checked + .m3-switch-track .m3-switch-thumb::after {
+      content: "check";
+      opacity: 1;
+      color: var(--md-primary);
+    }
+
+    .m3-switch input:focus-visible + .m3-switch-track {
+      outline: 2px solid var(--md-primary);
+      outline-offset: 2px;
+    }
+
+    .m3-switch input:disabled + .m3-switch-track {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    /* --- 3-2. M3 セグメントボタン (.m3-segment) ---
+       使用例:
+       <div class="m3-segment" role="group">
+         <button class="m3-segment-btn is-active" data-value="left">左</button>
+         <button class="m3-segment-btn" data-value="right">右</button>
+       </div>
+    */
+    .m3-segment {
+      display: inline-flex;
+      align-items: stretch;
+      border-radius: var(--md-shape-full);
+      border: 1px solid var(--md-outline);
+      overflow: hidden;
+      background-color: transparent;
+      height: 36px;
+    }
+
+    .m3-segment-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 14px;
+      min-width: 48px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--md-on-surface);
+      background: transparent;
+      border: none;
+      border-right: 1px solid var(--md-outline);
+      cursor: pointer;
+      transition:
+        background-color 180ms var(--md-ease-standard),
+        color 180ms var(--md-ease-standard);
+      white-space: nowrap;
+    }
+
+    .m3-segment-btn:last-child {
+      border-right: none;
+    }
+
+    .m3-segment-btn:hover:not(.is-active) {
+      background-color: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+    }
+
+    .m3-segment-btn.is-active,
+    .m3-segment-btn[aria-pressed="true"] {
+      background-color: var(--md-secondary-container);
+      color: var(--md-on-secondary-container);
+      font-weight: 600;
+    }
+
+    .m3-segment-btn .material-symbols-outlined {
+      font-size: 18px;
+    }
+
+    /* --- 3-3. M3 フローティングピルバー (.m3-pill) ---
+       ペンプリセットバー、テキスト操作バー、ページナビゲーションなどに使用
+    */
+    .m3-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: var(--md-shape-full);
+      background-color: color-mix(in srgb, var(--md-surface-container-high) 94%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--md-outline-variant);
+      box-shadow: var(--md-elevation-3);
+      color: var(--md-on-surface);
+      transition:
+        transform 220ms var(--md-ease-emphasized),
+        opacity 200ms var(--md-ease-standard),
+        box-shadow 200ms var(--md-ease-standard);
+    }
+
+    /* --- 3-4. M3 汎用ボタン & サーフェスユーティリティ --- */
+    .m3-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 40px;
+      padding: 0 20px;
+      border-radius: var(--md-shape-full);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition:
+        background-color 180ms var(--md-ease-standard),
+        box-shadow 180ms var(--md-ease-standard),
+        transform 120ms var(--md-ease-standard);
+    }
+
+    .m3-btn:active {
+      transform: scale(0.98);
+    }
+
+    .m3-btn-filled {
+      background-color: var(--md-primary);
+      color: var(--md-on-primary);
+    }
+    .m3-btn-filled:hover {
+      box-shadow: var(--md-elevation-1);
+      filter: brightness(1.06);
+    }
+
+    .m3-btn-tonal {
+      background-color: var(--md-secondary-container);
+      color: var(--md-on-secondary-container);
+    }
+    .m3-btn-tonal:hover {
+      box-shadow: var(--md-elevation-1);
+      filter: brightness(0.97);
+    }
+
+    .m3-btn-outlined {
+      background-color: transparent;
+      color: var(--md-primary);
+      border: 1px solid var(--md-outline);
+    }
+    .m3-btn-outlined:hover {
+      background-color: color-mix(in srgb, var(--md-primary) 8%, transparent);
+    }
+
+    .m3-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--md-shape-full);
+      background: transparent;
+      border: none;
+      color: var(--md-on-surface-variant);
+      cursor: pointer;
+      transition: background-color 160ms var(--md-ease-standard), color 160ms var(--md-ease-standard);
+    }
+    .m3-icon-btn:hover {
+      background-color: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+      color: var(--md-on-surface);
+    }
+    .m3-icon-btn.is-active {
+      background-color: var(--md-secondary-container);
+      color: var(--md-on-secondary-container);
+    }
+
+    .m3-card {
+      background-color: var(--md-surface-container-low);
+      border: 1px solid var(--md-outline-variant);
+      border-radius: var(--md-shape-lg);
+      transition:
+        background-color 180ms var(--md-ease-standard),
+        box-shadow 180ms var(--md-ease-standard),
+        border-color 180ms var(--md-ease-standard);
+    }
+
+    /* --- 3-5. M3 スナックバー通知 (#m3-snackbar) --- */
+    #m3-snackbar-container {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      z-index: 9999;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: min(92vw, 480px);
+    }
+
+    .m3-snackbar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      width: fit-content;
+      max-width: 100%;
+      min-height: 48px;
+      padding: 10px 18px;
+      border-radius: var(--md-shape-sm);
+      background-color: var(--md-inverse-surface);
+      color: var(--md-inverse-on-surface);
+      box-shadow: var(--md-elevation-3);
+      font-size: 14px;
+      line-height: 1.45;
+      opacity: 0;
+      transform: translateY(16px) scale(0.96);
+      transition:
+        opacity 220ms var(--md-ease-emphasized),
+        transform 220ms var(--md-ease-emphasized);
+    }
+
+    .m3-snackbar.is-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .m3-snackbar-action {
+      background: transparent;
+      border: none;
+      color: var(--md-inverse-primary);
+      font-weight: 600;
+      font-size: 13px;
+      padding: 4px 8px;
+      border-radius: var(--md-shape-xs);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .m3-snackbar-action:hover {
+      background-color: color-mix(in srgb, var(--md-inverse-primary) 14%, transparent);
+    }
+
+    /* テーマスウォッチチップ */
+    .m3-theme-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: var(--md-shape-full);
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 160ms var(--md-ease-standard), border-color 160ms var(--md-ease-standard);
+    }
+    .m3-theme-dot:hover {
+      transform: scale(1.1);
+    }
+    .m3-theme-dot.is-active {
+      border-color: var(--md-on-surface);
+      box-shadow: 0 0 0 2px var(--md-surface);
+    }
+
+    /* =========================================================================
+       4. Step 2: ホーム画面（Top App Bar / Drawer / Note Cards / Calendar）専用スタイル
+       ========================================================================= */
+
+    /* クラウド同期アイコン回転アニメーション */
+    @keyframes m3-spin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+    .is-spinning {
+      animation: m3-spin 0.9s linear infinite;
+    }
+
+    /* ナビゲーションドロワー（デスクトップ折りたたみ / モバイルオーバーレイ対応） */
+    .m3-drawer {
+      width: 280px;
+      flex-shrink: 0;
+      background-color: var(--md-surface-container-low);
+      border-right: 1px solid var(--md-outline-variant);
+      transition:
+        transform 240ms var(--md-ease-emphasized),
+        width 240ms var(--md-ease-emphasized),
+        opacity 200ms var(--md-ease-standard);
+    }
+
+    .m3-drawer.is-collapsed-desktop {
+      width: 0;
+      overflow: hidden;
+      border-right-width: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (max-width: 900px) {
+      .m3-drawer {
+        position: fixed;
+        top: 64px;
+        bottom: 0;
+        left: 0;
+        z-index: 40;
+        width: 288px;
+        box-shadow: var(--md-elevation-4);
+        transform: translateX(-100%);
+      }
+      .m3-drawer.is-open-mobile {
+        transform: translateX(0);
+      }
+      .m3-drawer.is-collapsed-desktop {
+        width: 288px;
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
+
+    /* サイドバーフォルダ項目（ピル型ハイライト） */
+    .m3-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: var(--md-shape-full);
+      color: var(--md-on-surface);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 160ms var(--md-ease-standard), color 160ms var(--md-ease-standard);
+    }
+    .m3-nav-item:hover:not(.is-disabled):not(.is-selected) {
+      background-color: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+    }
+    .m3-nav-item.is-selected {
+      background-color: var(--md-secondary-container);
+      color: var(--md-on-secondary-container);
+      font-weight: 700;
+    }
+    .m3-nav-item.is-disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: grayscale(1);
+    }
+
+    .m3-tree-caret {
+      width: 24px;
+      height: 24px;
+      border-radius: var(--md-shape-full);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: var(--md-on-surface-variant);
+      transition: transform 180ms var(--md-ease-standard), background-color 150ms var(--md-ease-standard);
+    }
+    .m3-tree-caret:hover {
+      background-color: color-mix(in srgb, var(--md-on-surface) 10%, transparent);
+    }
+    .m3-tree-caret.is-expanded {
+      transform: rotate(90deg);
+    }
+
+    /* 新規ノート作成カード（AmiMoJi 赤い綴じ紐＆赤い十字アイコン） */
+    .new-note-cover {
+      position: relative;
+      width: 112px;
+      height: 144px;
+      background-color: #FFFFFF;
+      border-radius: 6px 10px 10px 6px;
+      border: 1px solid var(--md-outline-variant);
+      box-shadow: var(--md-elevation-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 200ms var(--md-ease-emphasized), box-shadow 200ms var(--md-ease-standard);
+    }
+    .note-card-wrap:hover .new-note-cover {
+      transform: translateY(-3px);
+      box-shadow: var(--md-elevation-3);
+    }
+    .new-note-binding {
+      position: absolute;
+      left: -8px;
+      top: 22px;
+      bottom: 22px;
+      width: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .new-note-binding span {
+      display: block;
+      height: 3.5px;
+      width: 18px;
+      border-radius: 999px;
+      background-color: #B5242B;
+    }
+
+    /* ノートサムネイルカード */
+    .note-thumb-frame {
+      position: relative;
+      border-radius: 8px;
+      overflow: hidden;
+      background-color: var(--md-surface-container-lowest);
+      border: 1px solid var(--md-outline-variant);
+      box-shadow: var(--md-elevation-1);
+      transition:
+        transform 200ms var(--md-ease-emphasized),
+        box-shadow 200ms var(--md-ease-standard),
+        border-color 180ms var(--md-ease-standard);
+    }
+    .note-card-wrap:hover .note-thumb-frame {
+      transform: translateY(-3px);
+      box-shadow: var(--md-elevation-3);
+      border-color: var(--md-primary);
+    }
+    .note-card-wrap.is-checked .note-thumb-frame {
+      border: 2.5px solid var(--md-primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--md-primary) 22%, transparent);
+    }
+
+    /* 最新更新日時（青文字ハイライト） */
+    .note-date-latest {
+      color: #1565C0;
+      font-weight: 600;
+    }
+    :root[data-mode="dark"] .note-date-latest {
+      color: #82B1FF;
+    }
+
+    /* M3 ドロップダウンメニュー */
+    .m3-menu {
+      position: absolute;
+      min-width: 196px;
+      padding: 6px 0;
+      border-radius: var(--md-shape-md);
+      background-color: var(--md-surface-container-high);
+      border: 1px solid var(--md-outline-variant);
+      box-shadow: var(--md-elevation-3);
+      z-index: 50;
+    }
+    .m3-menu-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      color: var(--md-on-surface);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 140ms var(--md-ease-standard);
+    }
+    .m3-menu-item:hover {
+      background-color: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+    }
+    .m3-menu-item.is-active {
+      background-color: var(--md-secondary-container);
+      color: var(--md-on-secondary-container);
+      font-weight: 600;
+    }
+
+    /* カレンダーグリッド */
+    .calendar-cell {
+      min-height: 102px;
+      background-color: var(--md-surface-container-lowest);
+      border: 1px solid var(--md-outline-variant);
+      border-radius: var(--md-shape-md);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 160ms var(--md-ease-standard), background-color 160ms var(--md-ease-standard);
+    }
+    .calendar-cell:hover {
+      border-color: var(--md-primary);
+    }
+    .calendar-cell.is-other-month {
+      opacity: 0.45;
+      background-color: var(--md-surface-container-low);
+    }
+    .calendar-cell.is-today {
+      border-color: var(--md-primary);
+      background-color: color-mix(in srgb, var(--md-primary-container) 30%, var(--md-surface-container-lowest));
+    }
+    .calendar-note-chip {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+      padding: 3px 7px;
+      border-radius: var(--md-shape-sm);
+      font-size: 11.5px;
+      font-weight: 500;
+      text-align: left;
+      background-color: var(--md-secondary-container);
+      color: var(--md-on-secondary-container);
+      border: none;
+      cursor: pointer;
+      transition: filter 140ms var(--md-ease-standard), transform 120ms var(--md-ease-standard);
+    }
+    .calendar-note-chip:hover {
+      filter: brightness(0.94);
+      transform: translateY(-1px);
+    }
+    .calendar-note-chip.is-shared {
+      background-color: var(--md-tertiary-container);
+      color: var(--md-on-tertiary-container);
+    }
+
+    /* =========================================================================
+       5. Step 3: ノートエディタ画面専用スタイル
+       ========================================================================= */
+
+    /* 最近使ったノートのタブバー */
+    .editor-tab-bar {
+      background-color: var(--md-surface-container-high);
+      border-bottom: 1px solid var(--md-outline-variant);
+      scrollbar-width: none;
+    }
+    .editor-tab-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .editor-tab-item {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 148px;
+      max-width: 230px;
+      height: 36px;
+      padding: 4px 10px 4px 6px;
+      border-radius: 10px 10px 0 0;
+      border: 1px solid var(--md-outline-variant);
+      border-bottom: none;
+      background-color: var(--md-surface-container);
+      color: var(--md-on-surface-variant);
+      font-size: 12px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition:
+        background-color 160ms var(--md-ease-standard),
+        color 160ms var(--md-ease-standard),
+        border-color 160ms var(--md-ease-standard);
+    }
+    .editor-tab-item:hover:not(.is-active) {
+      background-color: var(--md-surface-container-low);
+      color: var(--md-on-surface);
+    }
+    .editor-tab-item.is-active {
+      background-color: var(--md-surface-container-lowest);
+      color: var(--md-on-surface);
+      font-weight: 700;
+      border-color: var(--md-outline);
+      box-shadow: 0 -1px 4px rgba(0, 0, 0, 0.06);
+      z-index: 2;
+    }
+    .editor-tab-item.is-active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 3px;
+      background-color: var(--md-surface-container-lowest);
+    }
+
+    .editor-tab-close {
+      width: 18px;
+      height: 18px;
+      border-radius: var(--md-shape-full);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      background: transparent;
+      color: var(--md-on-surface-variant);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 140ms var(--md-ease-standard), color 140ms var(--md-ease-standard);
+    }
+    .editor-tab-close:hover {
+      background-color: color-mix(in srgb, var(--md-error) 16%, transparent);
+      color: var(--md-error);
+    }
+
+    .editor-tab-shared-badge {
+      position: absolute;
+      right: 5px;
+      bottom: 2px;
+      font-size: 14px !important;
+      color: var(--md-primary);
+      opacity: 0.78;
+      pointer-events: none;
+    }
+
+    /* M3 メインツールバーの7モードボタン */
+    .editor-tool-btn {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 52px;
+      height: 48px;
+      padding: 4px 8px;
+      border-radius: var(--md-shape-md);
+      border: none;
+      background: transparent;
+      color: var(--md-on-surface-variant);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition:
+        background-color 160ms var(--md-ease-standard),
+        color 160ms var(--md-ease-standard);
+    }
+    .editor-tool-btn:hover:not(.is-active) {
+      background-color: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+      color: var(--md-on-surface);
+    }
+    .editor-tool-btn.is-active {
+      background-color: var(--md-secondary-container);
+      color: var(--md-on-secondary-container);
+      font-weight: 700;
+    }
+    .editor-tool-btn.is-active::after {
+      content: "";
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 2px;
+      height: 3px;
+      border-radius: var(--md-shape-full);
+      background-color: var(--md-primary);
+    }
+    .editor-tool-btn .material-symbols-outlined {
+      font-size: 21px;
+    }
+    .editor-tool-label {
+      font-size: 10.5px;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
+    /* ツールバー操作ボタン（閉じる・取り消し・やり直し） */
+    .editor-action-btn {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 46px;
+      height: 46px;
+      padding: 4px 6px;
+      border-radius: var(--md-shape-md);
+      border: none;
+      background: transparent;
+      color: var(--md-on-surface-variant);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 150ms var(--md-ease-standard), color 150ms var(--md-ease-standard), opacity 150ms;
+    }
+    .editor-action-btn:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+      color: var(--md-on-surface);
+    }
+    .editor-action-btn:disabled {
+      opacity: 0.34;
+      cursor: not-allowed;
+    }
+
+    /* キャンバスワークスペース背景 */
+    #editor-viewport {
+      background-color: var(--md-surface-dim);
+      touch-action: none;
+      overscroll-behavior: contain;
+    }
+    :root[data-mode="dark"] #editor-viewport {
+      background-color: #141416;
+    }
+
+    /* 影付き用紙ステージ */
+    #editor-paper-stage {
+      position: relative;
+      border-radius: 3px;
+      box-shadow:
+        0 6px 24px rgba(0, 0, 0, 0.16),
+        0 2px 8px rgba(0, 0, 0, 0.10);
+      background-color: #FFFFFF;
+      transform-origin: top left;
+      flex-shrink: 0;
+    }
+
+    #editor-viewport.cursor-grab {
+      cursor: grab;
+    }
+    #editor-viewport.cursor-grabbing {
+      cursor: grabbing;
+    }
+    #editor-viewport.cursor-laser {
+      cursor: crosshair;
+    }
+    #editor-viewport.cursor-move {
+      cursor: move;
+    }
+
+    /* M3 ダイアログバックドロップ＆カード（用紙設定・ページ一覧モーダル用） */
+    .m3-dialog-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background-color: var(--md-scrim);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      backdrop-filter: blur(2px);
+    }
+    .m3-dialog-surface {
+      background-color: var(--md-surface-container-high);
+      color: var(--md-on-surface);
+      border: 1px solid var(--md-outline-variant);
+      border-radius: var(--md-shape-xl);
+      box-shadow: var(--md-elevation-4);
+      max-width: 100%;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .paper-swatch-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--md-shape-full);
+      border: 2px solid var(--md-outline-variant);
+      cursor: pointer;
+      transition: transform 140ms var(--md-ease-standard), border-color 140ms;
+    }
+    .paper-swatch-btn:hover {
+      transform: scale(1.08);
+    }
+    .paper-swatch-btn.is-active {
+      border-color: var(--md-primary);
+      box-shadow: 0 0 0 2px var(--md-surface), 0 0 0 4px var(--md-primary);
+    }
+
+    /* =========================================================================
+       6. Step 4: 書く・消す・選ぶ フローティングピルバー＆ポップオーバー専用スタイル
+       ========================================================================= */
+    #editor-paper-stage,
+    #editor-main-canvas,
+    #editor-overlay-canvas {
+      touch-action: none;
+    }
+
+    #editor-viewport.cursor-pen {
+      cursor: crosshair;
+    }
+    #editor-viewport.cursor-eraser {
+      cursor: none;
+    }
+    #editor-viewport.cursor-select {
+      cursor: crosshair;
+    }
+
+    /* 丸型ペン・選択・図形ボタン（選択中は赤いリング枠で強調） */
+    .step4-circle-btn {
+      position: relative;
+      width: 38px;
+      height: 38px;
+      border-radius: var(--md-shape-full);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--md-surface-container-lowest);
+      border: 1.5px solid var(--md-outline-variant);
+      color: var(--md-on-surface);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition:
+        transform 150ms var(--md-ease-emphasized),
+        border-color 150ms var(--md-ease-standard),
+        box-shadow 150ms var(--md-ease-standard),
+        background-color 150ms var(--md-ease-standard);
+    }
+    .step4-circle-btn:hover {
+      transform: scale(1.06);
+      border-color: var(--md-outline);
+    }
+    .step4-circle-btn.is-active {
+      border: 2.5px solid #D32F2F;
+      box-shadow: 0 0 0 2px rgba(211, 47, 47, 0.18);
+    }
+    .step4-circle-btn.is-shape-active {
+      background-color: var(--md-primary-container);
+      color: var(--md-on-primary-container);
+      border-color: #D32F2F;
+    }
+
+    /* 消しゴム・選択アクション用チップボタン */
+    .step4-pill-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: var(--md-shape-full);
+      border: 1.5px solid transparent;
+      background-color: transparent;
+      color: var(--md-on-surface);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition:
+        background-color 150ms var(--md-ease-standard),
+        border-color 150ms var(--md-ease-standard),
+        color 150ms var(--md-ease-standard);
+    }
+    .step4-pill-chip:hover:not(.is-active) {
+      background-color: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+    }
+    .step4-pill-chip.is-active {
+      background-color: var(--md-secondary-container);
+      color: var(--md-on-secondary-container);
+      border-color: #D32F2F;
+    }
+    .step4-pill-chip.is-danger {
+      color: var(--md-error);
+    }
+    .step4-pill-chip.is-danger:hover {
+      background-color: var(--md-error-container);
+      color: var(--md-on-error-container);
+    }
+
+    /* ペン設定 / 図形選択ポップオーバー */
+    .step4-popover {
+      width: min(92vw, 316px);
+      padding: 16px;
+      border-radius: var(--md-shape-lg);
+      background-color: color-mix(in srgb, var(--md-surface-container-high) 97%, transparent);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--md-outline-variant);
+      box-shadow: var(--md-elevation-4);
+      color: var(--md-on-surface);
+    }
+
+    /* 12色カラーパレットスウォッチ */
+    .step4-color-swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--md-shape-full);
+      border: 2px solid rgba(0, 0, 0, 0.12);
+      cursor: pointer;
+      transition: transform 140ms var(--md-ease-standard), box-shadow 140ms;
+    }
+    .step4-color-swatch:hover {
+      transform: scale(1.12);
+    }
+    .step4-color-swatch.is-active {
+      border-color: #FFFFFF;
+      box-shadow: 0 0 0 2.5px #D32F2F;
+      transform: scale(1.08);
+    }
+
+    /* M3風レンジスライダー */
+    .step4-slider {
+      width: 100%;
+      accent-color: var(--md-primary);
+      cursor: pointer;
+      height: 6px;
+    }
+
+    /* =========================================================================
+       7. Step 5: 文字モード・画像リサイズ・付箋・音声メモ 専用スタイル
+       ========================================================================= */
+
+    /* 論理座標(A4)のままズーム倍率で正確にスケーリングされるオブジェクト層 */
+    #editor-objects-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: top left;
+      pointer-events: none;
+      z-index: 12;
+      overflow: visible;
+    }
+
+    /* テキストボックス本体 */
+    .step5-textbox {
+      position: absolute;
+      box-sizing: border-box;
+      pointer-events: auto;
+      border: 1.5px solid transparent;
+      border-radius: 4px;
+      transition: box-shadow 140ms var(--md-ease-standard);
+    }
+
+    .step5-textbox.box-transparent {
+      background-color: transparent;
+    }
+
+    .step5-textbox.box-bordered {
+      background-color: #FFFFFF;
+      border: 1.5px solid #49454F;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    .step5-textbox.box-sticky {
+      background-color: #FFF59D;
+      border: 1px solid rgba(180, 150, 20, 0.35);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+    }
+
+    /* 選択中テキストボックス：赤い破線枠 */
+    .step5-textbox.is-selected {
+      border: 2px dashed #D32F2F !important;
+      z-index: 20;
+    }
+
+    /* テキスト編集エリア */
+    .step5-textbox-editor {
+      width: 100%;
+      height: 100%;
+      padding: 8px 10px;
+      outline: none;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      user-select: text;
+      -webkit-user-select: text;
+      cursor: text;
+      line-height: 1.48;
+      background: transparent;
+    }
+
+    .step5-textbox-editor.is-vertical {
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+    }
+
+    .step5-textbox-editor:empty::before {
+      content: attr(data-placeholder);
+      color: rgba(100, 116, 139, 0.55);
+      pointer-events: none;
+    }
+
+    /* 枠ドラッグ移動用の4辺ヒットゾーン＆上部つまみ */
+    .step5-drag-edge {
+      position: absolute;
+      pointer-events: auto;
+      cursor: move;
+      z-index: 18;
+      touch-action: none;
+    }
+    .step5-drag-edge-top    { top: -7px; left: 8px; right: 8px; height: 12px; }
+    .step5-drag-edge-bottom { bottom: -7px; left: 8px; right: 8px; height: 12px; }
+    .step5-drag-edge-left   { left: -7px; top: 8px; bottom: 8px; width: 12px; }
+    .step5-drag-edge-right  { right: -7px; top: 8px; bottom: 8px; width: 12px; }
+
+    .step5-drag-pill {
+      position: absolute;
+      top: -22px;
+      left: 50%;
+      transform: translateX(-50%);
+      height: 18px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background-color: #D32F2F;
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: move;
+      pointer-events: auto;
+      touch-action: none;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+      z-index: 25;
+      white-space: nowrap;
+    }
+
+    /* 8つの白い丸リサイズハンドル（四隅＋各辺中央） */
+    .step5-handle {
+      position: absolute;
+      width: calc(12px / var(--editor-zoom, 1));
+      height: calc(12px / var(--editor-zoom, 1));
+      min-width: 8px;
+      min-height: 8px;
+      max-width: 18px;
+      max-height: 18px;
+      border-radius: 9999px;
+      background-color: #FFFFFF;
+      border: 2px solid #D32F2F;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.30);
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      touch-action: none;
+      z-index: 30;
+    }
+    .step5-handle.is-blue {
+      border-color: #1976D2;
+    }
+    .step5-handle[data-handle="nw"] { left: 0%;   top: 0%;   cursor: nwse-resize; }
+    .step5-handle[data-handle="n"]  { left: 50%;  top: 0%;   cursor: ns-resize; }
+    .step5-handle[data-handle="ne"] { left: 100%; top: 0%;   cursor: nesw-resize; }
+    .step5-handle[data-handle="e"]  { left: 100%; top: 50%;  cursor: ew-resize; }
+    .step5-handle[data-handle="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+    .step5-handle[data-handle="s"]  { left: 50%;  top: 100%; cursor: ns-resize; }
+    .step5-handle[data-handle="sw"] { left: 0%;   top: 100%; cursor: nesw-resize; }
+    .step5-handle[data-handle="w"]  { left: 0%;   top: 50%;  cursor: ew-resize; }
+
+    /* 配置画像インタラクティブ枠 */
+    .step5-image-frame {
+      position: absolute;
+      box-sizing: border-box;
+      pointer-events: auto;
+      cursor: move;
+      touch-action: none;
+      border: 2px solid transparent;
+    }
+    .step5-image-frame.is-selected {
+      border: 2px dashed #1976D2;
+      z-index: 22;
+    }
+
+    .step5-obj-delete-fab {
+      position: absolute;
+      top: -14px;
+      right: -14px;
+      width: 26px;
+      height: 26px;
+      border-radius: 9999px;
+      background-color: #D32F2F;
+      color: #FFFFFF;
+      border: 2px solid #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      pointer-events: auto;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      z-index: 32;
+    }
+    .step5-obj-delete-fab:hover {
+      filter: brightness(1.08);
+      transform: scale(1.06);
+    }
+
+    /* 音声メモチップ（ページ上に配置） */
+    .step5-audio-chip {
+      position: absolute;
+      pointer-events: auto;
+      touch-action: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px 6px 6px;
+      min-width: 196px;
+      max-width: 260px;
+      border-radius: 9999px;
+      background-color: var(--md-primary-container);
+      color: var(--md-on-primary-container);
+      border: 1.5px solid color-mix(in srgb, var(--md-primary) 45%, transparent);
+      box-shadow: var(--md-elevation-2);
+      cursor: grab;
+      z-index: 16;
+      user-select: none;
+    }
+    .step5-audio-chip:active {
+      cursor: grabbing;
+    }
+    .step5-audio-play-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 9999px;
+      border: none;
+      background-color: var(--md-primary);
+      color: var(--md-on-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .step5-audio-progress-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background-color: color-mix(in srgb, var(--md-on-primary-container) 18%, transparent);
+      overflow: hidden;
+      margin-top: 3px;
+    }
+    .step5-audio-progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--md-primary);
+      border-radius: 999px;
+      transition: width 120ms linear;
+    }
+
+    /* 録音中パルシングドット */
+    @keyframes step5-rec-pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: 0.35; transform: scale(0.8); }
+    }
+    .step5-rec-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 9999px;
+      background-color: #D32F2F;
+      animation: step5-rec-pulse 1s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+
+    /* 下部書式ツールバー（ページバーの上に固定表示） */
+    #step5-text-format-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 62px;
+      z-index: 26;
+      background-color: color-mix(in srgb, var(--md-surface-container-high) 96%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--md-outline-variant);
+      border-bottom: 1px solid var(--md-outline-variant);
+      box-shadow: var(--md-elevation-2);
+    }
+
+    .step5-format-select {
+      height: 36px;
+      padding: 0 10px;
+      border-radius: var(--md-shape-sm);
+      border: 1px solid var(--md-outline);
+      background-color: var(--md-surface-container-lowest);
+      color: var(--md-on-surface);
+      font-size: 13px;
+      font-weight: 500;
+      outline: none;
+      cursor: pointer;
+    }
+    .step5-format-select:focus {
+      border-color: var(--md-primary);
+    }
+
+    .step5-sub-text-btn {
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: -0.02em;
+    }
+
+    /* =========================================================================
+       8. Step 6: システムオプション・アシストUI・右ハンバーガーメニュー・モーダル専用スタイル
+       ========================================================================= */
+
+    /* 右側スライドイン・システムオプションドロワー */
+    .step6-drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background-color: var(--md-scrim);
+      display: flex;
+      justify-content: flex-end;
+      backdrop-filter: blur(2px);
+      transition: opacity 200ms var(--md-ease-standard);
+    }
+
+    .step6-drawer-panel {
+      width: min(94vw, 440px);
+      height: 100%;
+      background-color: var(--md-surface-container);
+      color: var(--md-on-surface);
+      border-left: 1px solid var(--md-outline-variant);
+      box-shadow: var(--md-elevation-4);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: step6-slide-in-right 240ms var(--md-ease-emphasized);
+    }
+
+    /* 【再現度向上】システムオプションは実機同様の右上フローティング・ポップオーバー表示 */
+    #step6-system-options-modal.step6-drawer-backdrop {
+      align-items: flex-start;
+      background-color: rgba(0, 0, 0, 0.22);
+      backdrop-filter: none;
+    }
+    #step6-system-options-modal .step6-drawer-panel {
+      height: auto;
+      max-height: calc(100% - 64px);
+      margin: 48px 24px 0 0;
+      border: 1px solid var(--md-outline-variant);
+      border-radius: 14px;
+      animation: step6-pop-in 180ms var(--md-ease-emphasized);
+    }
+    @keyframes step6-pop-in {
+      from { transform: translateY(-8px) scale(0.98); opacity: 0; }
+      to   { transform: translateY(0) scale(1);       opacity: 1; }
+    }
+
+    @keyframes step6-slide-in-right {
+      from { transform: translateX(36px); opacity: 0.6; }
+      to   { transform: translateX(0);    opacity: 1; }
+    }
+
+    .step6-opt-group {
+      background-color: var(--md-surface-container-lowest);
+      border: 1px solid var(--md-outline-variant);
+      border-radius: var(--md-shape-lg);
+      overflow: hidden;
+    }
+
+    .step6-opt-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 52px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--md-outline-variant);
+    }
+    .step6-opt-row:last-child {
+      border-bottom: none;
+    }
+
+    .step6-opt-subrow {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 14px;
+      padding: 6px 16px 10px 32px;
+    }
+
+    /* エディタ右上ハンバーガーメニュー（6アイコンバー＋10項目） */
+    .step6-hamburger-menu {
+      position: absolute;
+      top: 50px;
+      right: 0;
+      width: min(92vw, 310px);
+      max-height: calc(100vh - 88px);
+      overflow-y: auto;
+      border-radius: var(--md-shape-lg);
+      background-color: var(--md-surface-container-lowest);
+      border: 1px solid var(--md-outline-variant);
+      box-shadow: var(--md-elevation-4);
+      z-index: 60;
+      color: var(--md-on-surface);
+    }
+
+    .step6-menu-top-icons {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 2px;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--md-outline-variant);
+      background-color: var(--md-surface-container-low);
+    }
+
+    .step6-menu-top-icon-btn {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 40px;
+      border-radius: var(--md-shape-md);
+      border: none;
+      background: transparent;
+      color: var(--md-on-surface);
+      cursor: pointer;
+      transition: background-color 140ms var(--md-ease-standard), color 140ms;
+    }
+    .step6-menu-top-icon-btn:hover {
+      background-color: var(--md-secondary-container);
+      color: var(--md-on-secondary-container);
+    }
+
+    .step6-menu-list-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 11px 16px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--md-on-surface);
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 140ms var(--md-ease-standard);
+    }
+    .step6-menu-list-item:last-child {
+      border-bottom: none;
+    }
+    .step6-menu-list-item:hover {
+      background-color: color-mix(in srgb, var(--md-on-surface) 7%, transparent);
+    }
+
+    /* アシストUI 1: コマンドボタン（左端／右端フローティング） */
+    #step6-command-bar {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 24;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 6px;
+      border-radius: var(--md-shape-xl);
+      background-color: color-mix(in srgb, var(--md-surface-container-high) 94%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--md-outline-variant);
+      box-shadow: var(--md-elevation-3);
+      transition: left 200ms var(--md-ease-emphasized), right 200ms var(--md-ease-emphasized);
+    }
+    #step6-command-bar.pos-left {
+      left: 12px;
+      right: auto;
+    }
+    #step6-command-bar.pos-right {
+      right: 12px;
+      left: auto;
+    }
+
+    .step6-cmd-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--md-shape-full);
+      border: 1px solid var(--md-outline-variant);
+      background-color: var(--md-surface-container-lowest);
+      color: var(--md-on-surface);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 150ms var(--md-ease-standard);
+    }
+    .step6-cmd-btn:hover {
+      background-color: var(--md-secondary-container);
+      color: var(--md-on-secondary-container);
+    }
+    .step6-cmd-btn.is-active {
+      background-color: var(--md-primary);
+      color: var(--md-on-primary);
+      border-color: var(--md-primary);
+      box-shadow: var(--md-elevation-1);
+    }
+
+    /* アシストUI 2: ポジションマップ（左下／右下ミニマップ） */
+    #step6-position-map {
+      position: absolute;
+      bottom: 66px;
+      z-index: 23;
+      padding: 6px;
+      border-radius: var(--md-shape-md);
+      background-color: color-mix(in srgb, var(--md-surface-container-high) 94%, transparent);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--md-outline-variant);
+      box-shadow: var(--md-elevation-3);
+      cursor: crosshair;
+      touch-action: none;
+      transition: bottom 180ms var(--md-ease-standard);
+    }
+    #step6-position-map.pos-bottom-left {
+      left: 16px;
+      right: auto;
+    }
+    #step6-position-map.pos-bottom-right {
+      right: 16px;
+      left: auto;
+    }
+    #step6-position-map.above-format-bar {
+      bottom: 126px;
+    }
+
+    /* アシストUI 3: リストガード（画面下部の手首保護用半透明パネル） */
+    #step6-wrist-guard {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 156px;
+      z-index: 28;
+      background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--md-surface-container-highest) 86%, transparent),
+        color-mix(in srgb, var(--md-surface-container) 94%, transparent)
+      );
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border-top: 2px solid var(--md-primary);
+      box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.16);
+      display: flex;
+      flex-direction: column;
+      touch-action: none;
+      user-select: none;
+    }
+
+    #step6-wrist-guard-handle {
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      cursor: ns-resize;
+      border-bottom: 1px solid var(--md-outline-variant);
+      background-color: color-mix(in srgb, var(--md-primary-container) 45%, transparent);
+    }
+
+    /* アシストUI 4: ディテールウィンドウ（2倍拡大精密入力ウィンドウ） */
+    #step6-detail-window {
+      position: absolute;
+      left: 50%;
+      bottom: 72px;
+      transform: translateX(-50%);
+      width: min(92vw, 520px);
+      z-index: 29;
+      border-radius: var(--md-shape-lg);
+      background-color: var(--md-surface-container-high);
+      border: 2px solid var(--md-primary);
+      box-shadow: var(--md-elevation-4);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #step6-detail-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background-color: var(--md-primary-container);
+      color: var(--md-on-primary-container);
+      cursor: move;
+      touch-action: none;
+    }
+
+    #step6-detail-canvas {
+      display: block;
+      width: 100%;
+      height: 170px;
+      background-color: #FFFFFF;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* 本キャンバス上のディテールウィンドウ拡大対象枠 */
+    #step6-detail-focus-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: top left;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    #step6-detail-focus-box {
+      position: absolute;
+      border: 2px solid #D32F2F;
+      background-color: rgba(211, 47, 47, 0.08);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8);
+      pointer-events: auto;
+      cursor: move;
+      touch-action: none;
+      border-radius: 3px;
+    }
+
+    /* 処理中ウェイトオーバーレイ */
+    #step6-wait-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background-color: rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ホバーセレクター座標インジケーター */
+    #step6-hover-indicator {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      z-index: 21;
+      pointer-events: none;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background-color: color-mix(in srgb, var(--md-inverse-surface) 88%, transparent);
+      color: var(--md-inverse-on-surface);
+      box-shadow: var(--md-elevation-1);
+    }
+
+    /* .hidden クラスが ID セレクタの display: flex 等に上書きされないように保証 */
+    .hidden,
+    #step6-wait-overlay.hidden,
+    #step6-command-bar.hidden,
+    #step6-wrist-guard.hidden,
+    #step6-detail-window.hidden,
+    .m3-dialog-backdrop.hidden,
+    .step6-drawer-backdrop.hidden {
+      display: none !important;
+    }
+
+    /* 印刷専用スタイル（送る > 印刷） */
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #step6-print-sheet,
+      #step6-print-sheet * {
+        visibility: visible !important;
+      }
+      #step6-print-sheet {
+        position: fixed !important;
+        inset: 0 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: #FFFFFF !important;
+        z-index: 99999 !important;
+      }
+      #step6-print-sheet img {
+        max-width: 100% !important;
+        max-height: 100vh !important;
+        object-fit: contain !important;
+      }
+    }
+/* ===== v4.0 第1回：レイヤー / ページ操作 / PDF / カメラ（追記CSS） ===== */
+.v4-layer-panel {
+  position: fixed; top: 64px; right: 12px; z-index: 70;
+  width: min(92vw, 340px);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 20px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.28);
+  padding: 12px 14px 14px;
+}
+.v4-layer-panel.hidden { display: none; }
+.v4-layer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.v4-layer-head h3 { font-size: 14px; font-weight: 700; margin: 0; }
+.v4-layer-hint { font-size: 11px; color: var(--md-on-surface-variant); margin-bottom: 8px; }
+.v4-layer-row {
+  display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 6px 8px;
+  padding: 8px 8px 6px; border-radius: 14px; border: 1px solid transparent; margin-bottom: 6px;
+  background: var(--md-surface-container);
+}
+.v4-layer-row.is-target { border-color: var(--md-primary); background: color-mix(in srgb, var(--md-primary) 10%, var(--md-surface-container)); }
+.v4-layer-row .v4-layer-name { font-size: 13px; font-weight: 600; cursor: pointer; min-width: 0; }
+.v4-layer-row .v4-layer-sub { font-size: 10px; font-weight: 400; color: var(--md-on-surface-variant); display: block; }
+.v4-layer-row input[type=radio] { accent-color: var(--md-primary); width: 18px; height: 18px; cursor: pointer; }
+.v4-layer-ico {
+  width: 34px; height: 34px; border-radius: 50%; border: 0; background: transparent; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; color: var(--md-on-surface-variant);
+}
+.v4-layer-ico:hover { background: color-mix(in srgb, var(--md-on-surface) 10%, transparent); }
+.v4-layer-ico.is-off { color: var(--md-error); }
+.v4-layer-ico .material-symbols-outlined { font-size: 20px; }
+.v4-layer-opacity { grid-column: 2 / 5; display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--md-on-surface-variant); }
+.v4-layer-opacity input[type=range] { flex: 1; accent-color: var(--md-primary); }
+.v4-layer-opacity .v4-op-val { width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+
+.v4-page-actions { display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 0 2px; }
+.v4-page-actions button {
+  width: 30px; height: 30px; border-radius: 50%; border: 0; background: transparent; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; color: var(--md-on-surface-variant);
+}
+.v4-page-actions button:hover:not(:disabled) { background: color-mix(in srgb, var(--md-primary) 12%, transparent); color: var(--md-primary); }
+.v4-page-actions button:disabled { opacity: .3; cursor: default; }
+.v4-page-actions button.v4-danger { color: var(--md-error); }
+.v4-page-actions .material-symbols-outlined { font-size: 18px; }
+
+.v4-camera-video-wrap { position: relative; background: #000; border-radius: 16px; overflow: hidden; aspect-ratio: 4 / 3; }
+.v4-camera-video-wrap video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.v4-camera-controls { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.v4-shutter-btn {
+  width: 68px; height: 68px; border-radius: 50%; border: 4px solid var(--md-primary);
+  background: var(--md-surface); cursor: pointer; box-shadow: inset 0 0 0 4px var(--md-surface);
+  background-color: var(--md-primary);
+}
+.v4-shutter-btn:active { transform: scale(.94); }
+.v4-shutter-btn:disabled { opacity: .4; }
+/* ===== v5.0：マルチタッチ / iPad最適化 / ホーム＋メニュー（追記CSS） ===== */
+
+/* --- iPad Safari / PWA：動的ビューポート高さ ＆ バウンス抑止 --- */
+html, body, body.h-screen, #app-root { height: 100vh !important; }
+@supports (height: 100dvh) {
+  html, body, body.h-screen, #app-root { height: 100dvh !important; }
+}
+html, body {
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
+  -webkit-overflow-scrolling: auto;
+}
+body.h-screen { width: 100vw; }
+
+/* --- セーフエリア（ノッチ／ホームインジケータ）：上部バー・下部バー・ドロワーを内包する #app-root に反映 --- */
+#app-root {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+#home-drawer-scrim { top: calc(4rem + env(safe-area-inset-top, 0px)) !important; }
+#home-drawer { padding-bottom: env(safe-area-inset-bottom, 0px); }
+#editor-floating-subbar-host { top: calc(0.75rem + 0px); }
+.m3-snackbar { margin-bottom: env(safe-area-inset-bottom, 0px); }
+
+/* --- タップ領域 44×44px 確保（指・スタイラス） --- */
+@media (pointer: coarse) {
+  .editor-tool-btn,
+  .editor-action-btn,
+  .m3-icon-btn,
+  .step6-menu-top-icon-btn,
+  .v4-layer-ico,
+  .v4-page-actions button { min-width: 44px; min-height: 44px; }
+  .m3-menu-item, .step6-menu-list-item, .v5-menu-item { min-height: 48px; }
+  .step4-circle-btn::after {
+    content: ''; position: absolute; inset: -4px; border-radius: inherit;   /* 38px → 46px の当たり判定 */
+  }
+}
+#editor-viewport, #editor-viewport * { -webkit-touch-callout: none; }
+
+/* --- Apple Pencil のみ描画：クイック切替ボタン --- */
+#btn-editor-pencil-only[aria-pressed="true"] {
+  background-color: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-radius: var(--md-shape-full, 999px);
+}
+#btn-editor-pencil-only[aria-pressed="true"] .material-symbols-outlined {
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+}
+
+/* --- ホーム「＋」メニュー --- */
+.v5-home-add-menu {
+  position: fixed; z-index: 90; min-width: 248px; padding: 8px 0;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 16px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.28);
+}
+.v5-home-add-menu.hidden { display: none; }
+.v5-menu-item {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+  border: 0; background: transparent; color: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.v5-menu-item:hover { background: color-mix(in srgb, var(--md-primary) 10%, transparent); }
+.v5-menu-item .material-symbols-outlined { font-size: 20px; color: var(--md-primary); }
+/* ===== v6.0：再現度向上（配色・レイアウト・大きさ）＋ 軽量化＆安定化（追記CSS） ===== */
+
+/* --- 1. AmiMoJi 実機準拠：M3 ニュートラルクローム（ライトモード・デフォルト Crimson 時） --- */
+:root[data-theme="crimson"][data-mode="light"] {
+  --md-primary: #B5242B;
+  --md-secondary-container: #E4E4E8;
+  --md-on-secondary-container: #1C1B1F;
+  --md-surface: #FFFFFF;
+  --md-surface-dim: #E2E2E5;
+  --md-surface-bright: #FFFFFF;
+  --md-surface-container-lowest: #FFFFFF;
+  --md-surface-container-low: #F8F8FA;
+  --md-surface-container: #F2F2F5;
+  --md-surface-container-high: #EAEAEF;
+  --md-surface-container-highest: #E0E0E5;
+  --md-on-surface: #1C1B1F;
+  --md-on-surface-variant: #55555C;
+  --md-outline: #8E8E93;
+  --md-outline-variant: #D4D4D8;
+}
+
+/* --- 2. ホーム画面レイアウト（IMG_5554 準拠） --- */
+#home-top-bar {
+  height: 50px !important;
+  background-color: var(--md-surface-container) !important;
+  border-bottom-color: var(--md-outline-variant) !important;
+}
+/* 余分なアバター丸・重複PDFアイコンを抑え実機トップバーに揃える */
+#home-top-bar .w-8.h-8.rounded-full { display: none !important; }
+#btn-topbar-import-pdf { display: none !important; }
+#home-user-profile { font-size: 14.5px !important; font-weight: 500 !important; letter-spacing: 0 !important; }
+#btn-metamoji-brand {
+  width: 32px !important; height: 32px !important; border-radius: 7px !important;
+}
+
+@media (min-width: 901px) {
+  #home-drawer { width: 236px !important; background-color: var(--md-surface-container) !important; }
+}
+.m3-tree-item {
+  min-height: 38px !important; border-radius: 0 !important; margin: 0 !important;
+  padding: 6px 12px !important; font-size: 13.5px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--md-outline-variant) 45%, transparent);
+}
+#sidebar-folder-tree { padding: 4px 0 !important; }
+.m3-tree-item.is-selected {
+  background-color: color-mix(in srgb, var(--md-on-surface) 14%, transparent) !important;
+  color: var(--md-on-surface) !important;
+  font-weight: 600 !important;
+}
+:root[data-theme="crimson"][data-mode="light"] .m3-tree-item.is-selected {
+  background-color: #D6D6DA !important;
+}
+
+/* ボックス上部・ノート一覧 */
+#home-box-section > div:first-child { padding-top: 10px !important; padding-bottom: 6px !important; }
+#box-header-title { font-size: 16px !important; font-weight: 600 !important; }
+#box-note-count {
+  background-color: transparent !important; padding: 0 4px !important;
+  font-size: 12.5px !important; font-weight: 500 !important;
+}
+.m3-segment { height: 32px !important; border-radius: 7px !important; }
+.m3-segment-btn { padding: 0 11px !important; font-size: 12.5px !important; }
+.m3-segment-btn.is-active {
+  background-color: #48484D !important; color: #FFFFFF !important;
+}
+:root[data-mode="dark"] .m3-segment-btn.is-active {
+  background-color: var(--md-primary) !important; color: var(--md-on-primary) !important;
+}
+#btn-toggle-select-mode {
+  height: 30px !important; border-radius: 7px !important; font-size: 12.5px !important;
+  background-color: var(--md-surface-container-lowest) !important;
+  border-color: var(--md-outline-variant) !important;
+  color: var(--md-on-surface) !important;
+}
+
+/* 新規ノート＆ノートカード */
+.new-note-cover { width: 106px !important; height: 138px !important; border-radius: 3px 6px 6px 3px !important; }
+.note-thumb-frame { border-radius: 3px !important; box-shadow: 0 2px 6px rgba(0,0,0,.14) !important; }
+.note-date-latest { color: #007AFF !important; font-weight: 500 !important; }
+:root[data-mode="dark"] .note-date-latest { color: #64B5F6 !important; }
+
+/* --- 3. エディタ画面レイアウト（IMG_5547 準拠） --- */
+#editor-tab-bar-wrap {
+  min-height: 32px !important; padding-top: 4px !important; padding-left: 8px !important;
+  background-color: #DCDCE0 !important; border-bottom-color: var(--md-outline-variant) !important;
+}
+:root[data-mode="dark"] #editor-tab-bar-wrap { background-color: #1F1F23 !important; }
+.editor-tab-item {
+  height: 28px !important; min-width: 132px !important; max-width: 210px !important;
+  border-radius: 7px 7px 0 0 !important; font-size: 11.5px !important;
+  background-color: #E7E7EB !important;
+}
+.editor-tab-item.is-active {
+  background-color: var(--md-surface-container) !important;
+  border-color: var(--md-outline-variant) !important; box-shadow: none !important;
+}
+.editor-tab-item.is-active::after { background-color: var(--md-surface-container) !important; }
+:root[data-mode="dark"] .editor-tab-item { background-color: #2A2A2F !important; }
+:root[data-mode="dark"] .editor-tab-item.is-active { background-color: var(--md-surface-container) !important; }
+
+#editor-main-toolbar {
+  min-height: 50px !important; padding: 2px 10px !important;
+  background-color: var(--md-surface-container) !important;
+}
+#editor-note-title { font-size: 15px !important; font-weight: 500 !important; }
+
+/* 7つのモードボタン：実機準拠のシンプルアイコン＋下線インジケータ */
+.editor-tool-btn {
+  min-width: 46px !important; height: 44px !important; padding: 3px 6px !important;
+  border-radius: 8px !important; color: var(--md-on-surface) !important; opacity: 0.78;
+}
+.editor-tool-btn:hover:not(.is-active) { opacity: 1; }
+.editor-tool-btn.is-active {
+  opacity: 1; font-weight: 700 !important;
+  background-color: color-mix(in srgb, var(--md-primary) 9%, transparent) !important;
+  color: var(--md-on-surface) !important;
+}
+.editor-tool-btn.is-active::after {
+  left: 8px !important; right: 8px !important; bottom: 1px !important; height: 2.5px !important;
+  background-color: var(--md-on-surface) !important;
+}
+/* 「指す」の赤い先・ 「選ぶ」の赤い四角アクセント */
+[data-editor-tool="pointer"] .material-symbols-outlined { color: #C62828; }
+[data-editor-tool="select"]::before {
+  content: ''; position: absolute; top: 5px; right: 9px; width: 5px; height: 5px;
+  border-radius: 1px; background: #C62828;
+}
+.editor-action-btn { min-width: 42px !important; height: 42px !important; color: var(--md-on-surface) !important; }
+.editor-tool-label { font-size: 10px !important; }
+
+/* キャンバス背景＆GPUズーム最適化 */
+#editor-viewport { background-color: var(--md-surface-dim) !important; }
+#editor-paper-stage {
+  will-change: width, height;
+  box-shadow: 0 2px 10px rgba(0,0,0,.15), 0 0 1px rgba(0,0,0,.12) !important;
+  border-radius: 0 !important;
+}
+#editor-main-canvas, #editor-overlay-canvas, #editor-laser-canvas {
+  image-rendering: auto;
+  transform: translateZ(0);
+}
+
+/* 左下ページバー（IMG_5547 準拠：左下ドッキング型） */
+#editor-page-nav {
+  bottom: 0 !important; left: 0 !important; height: 36px !important;
+  border-radius: 0 8px 0 0 !important; padding: 0 4px !important; gap: 0 !important;
+  background-color: color-mix(in srgb, var(--md-surface-container-low) 95%, transparent) !important;
+  border: 1px solid var(--md-outline-variant) !important;
+  border-left: none !important; border-bottom: none !important;
+  box-shadow: 0 -1px 6px rgba(0,0,0,.08) !important;
+}
+#editor-page-indicator {
+  border-left: 1px solid var(--md-outline-variant);
+  border-right: 1px solid var(--md-outline-variant);
+  padding: 4px 12px !important; font-weight: 500 !important; font-size: 13px !important;
+}
+#btn-page-manager {
+  background: transparent !important; color: var(--md-on-surface) !important;
+  border-radius: 0 !important; font-weight: 500 !important; padding: 0 10px !important;
+}
+
+/* 右下ズームバー（控えめコンパクト） */
+#editor-zoom-controls {
+  bottom: 8px !important; right: 10px !important; height: 32px !important;
+  padding: 0 6px !important; opacity: 0.9;
+}
+
+/* --- 4. 右ハンバーガーメニュー＋サブメニュー（IMG_5548 / 5549 / 5550） --- */
+.step6-hamburger-menu {
+  overflow: visible !important;
+  border-radius: 12px !important;
+  box-shadow: 0 10px 32px rgba(0,0,0,.22) !important;
+}
+.step6-hamburger-menu::before {
+  content: ''; position: absolute; top: -7px; right: 14px; width: 14px; height: 14px;
+  background: var(--md-surface-container-low); transform: rotate(45deg);
+  border-left: 1px solid var(--md-outline-variant); border-top: 1px solid var(--md-outline-variant);
+  z-index: -1;
+}
+.v6-menu-sub-header {
+  display: flex; align-items: center; justify-content: space-between; padding: 10px 12px;
+  border-bottom: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container-low); border-radius: 12px 12px 0 0;
+}
+.v6-menu-back {
+  display: inline-flex; align-items: center; gap: 2px; border: 0; background: transparent;
+  color: #C62828; font-size: 13.5px; font-weight: 600; cursor: pointer; padding: 2px 4px;
+}
+.v6-menu-sub-title { font-size: 14px; font-weight: 700; color: var(--md-on-surface); }
+#v6-right-submenu-panel { max-height: calc(100vh - 96px); overflow-y: auto; border-radius: 12px; }
+#v6-right-main-panel { max-height: calc(100vh - 96px); overflow-y: auto; border-radius: 12px; }
+
+/* --- 5. ホーム「＋」＆赤アイコンメニュー（IMG_5555 / 5556） --- */
+.v5-home-add-menu, .v6-brand-menu {
+  border-radius: 12px !important; padding: 4px 0 !important;
+  background: var(--md-surface-container-lowest) !important;
+  box-shadow: 0 10px 32px rgba(0,0,0,.22) !important;
+}
+.v5-home-add-menu::before, .v6-brand-menu::before {
+  content: ''; position: absolute; top: -7px; right: 14px; width: 14px; height: 14px;
+  background: var(--md-surface-container-lowest); transform: rotate(45deg);
+  border-left: 1px solid var(--md-outline-variant); border-top: 1px solid var(--md-outline-variant);
+}
+.v5-menu-item, .v6-brand-item {
+  border-bottom: 1px solid color-mix(in srgb, var(--md-outline-variant) 55%, transparent);
+  padding: 11px 16px !important; font-size: 14px !important;
+}
+.v5-menu-item:last-of-type, .v6-brand-item:last-of-type { border-bottom: none; }
+.v6-brand-menu {
+  position: fixed; z-index: 90; min-width: 244px;
+  color: var(--md-on-surface); border: 1px solid var(--md-outline-variant);
+}
+.v6-brand-menu.hidden { display: none; }
+.v6-brand-item {
+  width: 100%; display: flex; align-items: center; gap: 12px; border-left: 0; border-right: 0; border-top: 0;
+  background: transparent; color: inherit; text-align: left; cursor: pointer;
+}
+.v6-brand-item:hover { background: color-mix(in srgb, var(--md-on-surface) 7%, transparent); }
+.v6-brand-ver {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; font-size: 13.5px; color: var(--md-on-surface-variant);
+  border-top: 1px solid var(--md-outline-variant);
+}
+
+/* --- 6. システムオプション（IMG_5551 / 5553 準拠） --- */
+:root[data-mode="light"] #step6-system-options-modal .step6-drawer-panel {
+  background-color: #F2F2F7 !important;
+}
+#step6-system-options-modal .step6-opt-group { border-radius: 10px !important; }
+#step6-system-options-modal .step6-opt-row { min-height: 46px !important; padding: 8px 14px !important; }
+#btn-sysopt-cancel, #btn-sysopt-done { color: #C62828 !important; font-size: 14px !important; }
+
+/* --- 7. 既存の .hidden !important により隠れていたツールバー要素を画面幅に応じて復元 --- */
+@media (min-width: 640px) {
+  #editor-main-toolbar .sm\:flex { display: flex !important; }
+  #editor-main-toolbar .editor-tool-label.sm\:inline { display: inline !important; }
+}
+@media (min-width: 768px) {
+  #editor-main-toolbar .md\:inline-block { display: inline-block !important; }
+}
+@media (min-width: 1024px) {
+  #editor-main-toolbar .editor-tool-label.lg\:inline { display: inline !important; }
+}
