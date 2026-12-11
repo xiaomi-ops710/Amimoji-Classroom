@@ -3383,6 +3383,9 @@
       ctx.lineWidth = width;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
+      if (stroke.dashed) {
+        ctx.setLineDash([Math.max(4, width * 2.2), Math.max(4, width * 1.8)]);
+      }
 
       if (shapeType === 'line' && pts.length >= 2) {
         const p0 = pts[0];
@@ -4437,6 +4440,7 @@
           width: preset.width,
           opacity: preset.opacity,
           type: preset.type || 'pen',
+          dashed: Boolean(preset.dashed),
           shapeType: Step4State.shapeMode || 'freehand',
           points: [{ x: pt.x, y: pt.y, p: e.pressure || 0.5 }],
         };

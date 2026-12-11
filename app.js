@@ -836,6 +836,13 @@
 
     function v5SetPencilOnly(on, notify = true) {
       AppState.systemOptions.applePencilOnlyDraw = !!on;
+      if (typeof V5 !== 'undefined') {
+        V5.pointers.clear();
+        V5.g = null;
+        cancelAnimationFrame(V5.raf);
+        V5.raf = 0;
+      }
+      if (typeof v5CancelDrawing === 'function') v5CancelDrawing();
       saveState();
       v5SyncPencilUi();
       if (notify) {
@@ -1047,7 +1054,6 @@
         v5ReleaseCaptures(vp);
         v5BeginGesture();
         e.stopImmediatePropagation();
-        try { vp.setPointerCapture(e.pointerId); } catch (_) { /* noop */ }
       }
     }
 
@@ -1329,7 +1335,6 @@
           vp.addEventListener('pointermove', v5OnPointerMove, true);
           vp.addEventListener('pointerup', v5OnPointerUp, true);
           vp.addEventListener('pointercancel', v5OnPointerUp, true);
-          vp.addEventListener('lostpointercapture', v5OnPointerUp, true);
           vp.addEventListener('wheel', v5OnWheel, { capture: true, passive: false });
           // iPad Safari で pointerup が欠落した場合のタッチ完全同期ガード
           const v5TouchClean = (te) => {
@@ -2680,6 +2685,549 @@
       }
     }
 
+
+    /* =========================================================================
+       [v9.0] Liquid Glass コンポーネント連携 / 選ぶモード2秒長押しメニュー /
+              ペン設定＆＋メニュー再現度向上 / iOS選択抑止
+       ========================================================================= */
+    const V9 = {
+      lgReady: false,
+      longPressTimer: 0,
+      longPressOrigin: null,
+      suppressNextUp: false,
+      penBackup: null,
+      recentColors: ['#7D7618', '#5E35B1', '#00897B', '#E65100', '#37474F'],
+    };
+
+    /* ---------- A. Liquid Glass (https://liquidglass.dev/docs/) スイッチ＆スライダー連携 ---------- */
+    function v9UpgradeLiquidGlassControls(root = document) {
+      if (!V9.lgReady) return;
+      try {
+        // 1. <lg-switch> への置き換え（裏のネイティブ <input id="opt-..."> と双方向同期）
+        if (customElements.get('lg-switch')) {
+          root.querySelectorAll('label.m3-switch').forEach((lbl) => {
+            const inp = lbl.querySelector('input[type="checkbox"]');
+            if (!inp) return;
+            let lg = lbl.querySelector('lg-switch');
+            if (!lg) {
+              lg = document.createElement('lg-switch');
+              lg.setAttribute('aria-label', lbl.closest('.step6-opt-row, .step6-opt-subrow')?.querySelector('span')?.textContent?.trim() || 'toggle');
+              if (inp.checked) lg.setAttribute('checked', '');
+              lg.checked = inp.checked;
+              lbl.classList.add('v9-lg-done');
+              lbl.appendChild(lg);
+              lg.addEventListener('change', () => {
+                if (inp.checked !== Boolean(lg.checked)) {
+                  inp.checked = Boolean(lg.checked);
+                  inp.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+              });
+              inp.addEventListener('change', () => { lg.checked = inp.checked; });
+            } else {
+              lg.checked = inp.checked;
+            }
+          });
+        }
+
+        // 2. <lg-slider> への置き換え（裏の <input type="range"> と双方向同期）
+        if (customElements.get('lg-slider')) {
+          root.querySelectorAll('#opt-longPressDelay, #step4-width-slider, #step4-opacity-slider, #v4-layer-rows input[type="range"]').forEach((inp) => {
+            if (inp.dataset.lgHidden === '1') {
+              const ex = inp.nextElementSibling;
+              if (ex && ex.tagName === 'LG-SLIDER') ex.value = Number(inp.value);
+              return;
+            }
+            const sl = document.createElement('lg-slider');
+            sl.setAttribute('min', inp.min || '0');
+            sl.setAttribute('max', inp.max || '100');
+            sl.setAttribute('step', inp.step || '1');
+            sl.setAttribute('value', inp.value || '0');
+            sl.value = Number(inp.value);
+            if (inp.getAttribute('aria-label')) sl.setAttribute('label', inp.getAttribute('aria-label'));
+            inp.dataset.lgHidden = '1';
+            inp.insertAdjacentElement('afterend', sl);
+
+            const syncBack = (evName) => {
+              inp.value = String(sl.value);
+              inp.dispatchEvent(new Event(evName, { bubbles: true }));
+            };
+            sl.addEventListener('input', () => syncBack('input'));
+            sl.addEventListener('change', () => syncBack('change'));
+          });
+        }
+      } catch (err) {
+        console.warn('[v9] Liquid Glass upgrade skipped:', err);
+      }
+    }
+
+    const _v9o_syncSysOpt = syncSystemOptionsModalUI;
+    syncSystemOptionsModalUI = function () {
+      const r = _v9o_syncSysOpt.apply(this, arguments);
+      v9UpgradeLiquidGlassControls(document.getElementById('step6-system-options-modal') || document);
+      return r;
+    };
+
+    const _v9o_v4RenderLayers = v4RenderLayerPanel;
+    v4RenderLayerPanel = function () {
+      const r = _v9o_v4RenderLayers.apply(this, arguments);
+      v9UpgradeLiquidGlassControls(document.getElementById('v4-layer-panel') || document);
+      return r;
+    };
+
+    /* ---------- B. 選ぶモード 2秒長押しポップアップ（IMG_5582）＆ iOS青い選択抑止 ---------- */
+    function v9ClearLongPressTimer() {
+      if (V9.longPressTimer) {
+        clearTimeout(V9.longPressTimer);
+        V9.longPressTimer = 0;
+      }
+      V9.longPressOrigin = null;
+    }
+
+    function v9HideSelectCallout() {
+      document.getElementById('v9-select-callout')?.classList.add('hidden');
+    }
+
+    function v9ShowSelectCallout(clientX, clientY, pt) {
+      const el = document.getElementById('v9-select-callout');
+      if (!el) return;
+      el.dataset.ptX = String(Math.round(pt.x));
+      el.dataset.ptY = String(Math.round(pt.y));
+      el.style.left = `${Math.max(150, Math.min(window.innerWidth - 150, clientX))}px`;
+      el.style.top = `${Math.max(96, clientY)}px`;
+      el.classList.remove('hidden');
+    }
+
+    async function v9HandleSelectCalloutAction(act) {
+      const el = document.getElementById('v9-select-callout');
+      const px = Number(el?.dataset.ptX || 120);
+      const py = Number(el?.dataset.ptY || 140);
+      v9HideSelectCallout();
+
+      if (act === 'paste') {
+        let pasted = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.read) {
+            const items = await navigator.clipboard.read();
+            for (const item of items) {
+              const imgType = item.types.find((t) => /^image\//i.test(t));
+              if (imgType) {
+                const blob = await item.getType(imgType);
+                v8InsertImageFile(blob, undefined, undefined);
+                pasted = true;
+                break;
+              }
+            }
+          }
+        } catch (_) { /* 権限なし時はテキストまたは複製へフォールバック */ }
+        if (!pasted) {
+          try {
+            if (navigator.clipboard && navigator.clipboard.readText) {
+              const txt = await navigator.clipboard.readText();
+              if (txt && txt.trim()) {
+                setEditorActiveTool('text');
+                createTextBoxAt(px, py, { content: txt.trim() });
+                pasted = true;
+              }
+            }
+          } catch (_) {}
+        }
+        if (!pasted) {
+          if (Step4State.selectedStrokeIds?.length) duplicateSelectedStrokes();
+          else showSnackbar('クリップボードに貼り付け可能な画像・テキストがありません');
+        }
+      } else if (act === 'text') {
+        setEditorActiveTool('text');
+        V8.subbarOpen = true;
+        v8SyncSubbarVisibility();
+        createTextBoxAt(px - 20, py - 16);
+      } else if (act === 'sticky') {
+        setEditorActiveTool('text');
+        const page = getActiveEditorPage();
+        if (page) {
+          createTextBoxAt(px - 80, py - 50, {
+            width: 210, height: 120, content: 'ふせんメモ', boxStyle: 'sticky', fontSize: 15, bold: false,
+          });
+        }
+      } else if (act === 'item') {
+        document.getElementById('editor-image-file-input')?.click();
+      } else if (act === 'shape') {
+        setEditorActiveTool('pen');
+        Step4State.openPopover = 'shape-picker';
+        V8.subbarOpen = true;
+        renderStep4Subbar();
+      }
+    }
+
+    /* ---------- C. ペン設定ポップオーバー再現（IMG_5581） ---------- */
+    const V9_PEN_TYPES = [
+      { id: 'pen', icon: 'edit', label: '丸ペン', op: 1.0 },
+      { id: 'highlighter', icon: 'ink_highlighter', label: '蛍光ペン', op: 0.45 },
+      { id: 'calligraphy', icon: 'stylus_note', label: 'カリグラフィ', op: 1.0 },
+      { id: 'fountain', icon: 'draw', label: '万年筆', op: 0.92 },
+      { id: 'brush', icon: 'brush', label: 'ブラシ', op: 0.85 },
+    ];
+    const V9_STD_COLORS = [
+      '#000000', '#FF0000', '#0000FF', '#008800', '#FF7700',
+      '#8E8E93', '#FFFFFF', '#FF40FF', '#00A8FF', '#FFE600',
+    ];
+
+    const _v9o_renderPenFloatingBar = renderPenFloatingBar;
+    renderPenFloatingBar = function (host) {
+      if (Step4State.openPopover !== 'pen-settings') {
+        V9.penBackup = null;
+        const r = _v9o_renderPenFloatingBar.apply(this, arguments);
+        v9UpgradeLiquidGlassControls(host);
+        return r;
+      }
+
+      const activePreset = getActivePenPreset();
+      if (!V9.penBackup || V9.penBackup.id !== activePreset.id) {
+        V9.penBackup = deepClone(activePreset);
+      }
+
+      const activeShape = STEP4_SHAPE_MODES.find((m) => m.id === Step4State.shapeMode) || STEP4_SHAPE_MODES[0];
+      const isShapeNonFreehand = Step4State.shapeMode !== 'freehand';
+      const presetBtnsHtml = AppState.penPresets.map((preset) => {
+        const isActive = preset.id === activePreset.id;
+        const previewH = Math.max(2, Math.min(13, preset.width * 0.72));
+        return `<button type="button" class="step4-circle-btn ${isActive ? 'is-active' : ''}" data-step4-pen-id="${preset.id}" aria-label="${preset.name}">
+          <span style="display:block;width:20px;height:${previewH}px;border-radius:999px;background:${preset.color};opacity:${preset.opacity};"></span>
+        </button>`;
+      }).join('');
+
+      const penType = activePreset.type || 'pen';
+      const activeTypeMeta = V9_PEN_TYPES.find((t) => t.id === penType) || V9_PEN_TYPES[0];
+      const opacityPct = Math.round((activePreset.opacity ?? 1) * 100);
+      const previewLineH = Math.max(2, Math.min(20, activePreset.width));
+
+      const stdHtml = V9_STD_COLORS.map((hex) => {
+        const on = (activePreset.color || '').toLowerCase() === hex.toLowerCase();
+        return `<button type="button" class="v9-swatch ${on ? 'is-active' : ''}" data-v9-pen-color="${hex}" style="background:${hex};" aria-label="${hex}"></button>`;
+      }).join('');
+      const recHtml = V9.recentColors.map((hex) => {
+        const on = (activePreset.color || '').toLowerCase() === hex.toLowerCase();
+        return `<button type="button" class="v9-swatch ${on ? 'is-active' : ''}" data-v9-pen-color="${hex}" style="background:${hex};" aria-label="履歴 ${hex}"></button>`;
+      }).join('');
+
+      host.innerHTML = `
+        <div class="m3-pill pointer-events-auto px-2.5 py-1.5 gap-2" role="toolbar" aria-label="ペンプリセット">
+          ${presetBtnsHtml}
+          <span class="w-px h-6 mx-0.5" style="background:var(--md-outline-variant);"></span>
+          <button type="button" id="btn-step4-shape-toggle" class="step4-circle-btn ${isShapeNonFreehand ? 'is-shape-active is-active' : ''}" aria-label="定規・図形切替">
+            <span class="material-symbols-outlined" style="font-size:20px;">${isShapeNonFreehand ? activeShape.icon : 'straighten'}</span>
+          </button>
+        </div>
+        <div id="step4-pen-popover" class="v9-pen-panel pointer-events-auto">
+          <div class="v9-pen-head">
+            <button type="button" id="v9-pen-cancel">キャンセル</button>
+            <span class="text-sm font-bold">ペン設定</span>
+            <button type="button" id="v9-pen-done">完了</button>
+          </div>
+          <div class="v9-pen-styles">
+            <div class="v9-pen-preview-circle">
+              <div id="step4-pen-live-preview" style="width:100%;height:${previewLineH}px;border-radius:999px;border-top:${activePreset.dashed ? `${Math.max(2, previewLineH / 2)}px dashed ${activePreset.color}` : 'none'};background:${activePreset.dashed ? 'transparent' : activePreset.color};opacity:${activePreset.opacity};"></div>
+            </div>
+            ${V9_PEN_TYPES.map((pt) => `
+              <button type="button" class="v9-pen-style-btn ${penType === pt.id ? 'is-active' : ''}" data-v9-pen-type="${pt.id}" title="${pt.label}">
+                <span class="material-symbols-outlined" style="font-size:22px;">${pt.icon}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="v9-pen-grid">
+            <div class="space-y-2.5">
+              <div class="text-xs font-bold px-1" style="color:var(--md-on-surface-variant);">${activeTypeMeta.label}</div>
+              <div class="v9-pen-box">
+                <div class="v9-pen-row" data-v9-dash="false">
+                  <span class="flex items-center gap-2"><span class="material-symbols-outlined" style="font-size:18px;color:${!activePreset.dashed ? '#007AFF' : 'var(--md-outline)'};">${!activePreset.dashed ? 'check_box' : 'check_box_outline_blank'}</span>実線</span>
+                </div>
+                <div class="v9-pen-row" data-v9-dash="true">
+                  <span class="flex items-center gap-2"><span class="material-symbols-outlined" style="font-size:18px;color:${activePreset.dashed ? '#007AFF' : 'var(--md-outline)'};">${activePreset.dashed ? 'check_box' : 'check_box_outline_blank'}</span>破線</span>
+                </div>
+              </div>
+              <div class="v9-pen-box">
+                <div class="v9-pen-row" style="background:var(--md-surface-container-high); cursor:default;">
+                  <span>インク色</span>
+                  <span style="width:20px;height:20px;border-radius:4px;border:1px solid rgba(0,0,0,0.2);background:${activePreset.color};"></span>
+                </div>
+                <div class="px-3 py-2 space-y-1.5 border-b" style="border-color:var(--md-outline-variant);">
+                  <div class="flex justify-between text-xs"><span>不透明度</span><span id="step4-opacity-val" class="tabular-nums font-semibold">${opacityPct}%</span></div>
+                  <input id="step4-opacity-slider" type="range" min="10" max="100" step="1" value="${opacityPct}" aria-label="不透明度" />
+                </div>
+                <div class="px-3 py-2 space-y-1.5">
+                  <div class="flex justify-between text-xs"><span>太さ</span><span id="step4-width-val" class="tabular-nums font-semibold">${Number(activePreset.width).toFixed(1)}</span></div>
+                  <input id="step4-width-slider" type="range" min="1" max="32" step="0.5" value="${activePreset.width}" aria-label="太さ" />
+                </div>
+              </div>
+            </div>
+            <div class="v9-pen-box p-3 space-y-3">
+              <div>
+                <div class="text-xs font-bold mb-2" style="color:var(--md-on-surface-variant);">標準</div>
+                <div class="v9-pen-swatch-grid">${stdHtml}</div>
+              </div>
+              <div>
+                <div class="text-xs font-bold mb-2" style="color:var(--md-on-surface-variant);">履歴</div>
+                <div class="v9-pen-swatch-grid">${recHtml}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      host.querySelectorAll('[data-step4-pen-id]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const penId = btn.dataset.step4PenId;
+          if (AppState.editorUi.activePenPresetId === penId) {
+            Step4State.openPopover = null;
+          } else {
+            AppState.editorUi.activePenPresetId = penId;
+            V9.penBackup = null;
+          }
+          renderStep4Subbar();
+        });
+      });
+
+      host.querySelector('#btn-step4-shape-toggle')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        Step4State.openPopover = 'shape-picker';
+        renderStep4Subbar();
+      });
+
+      host.querySelector('#step4-pen-popover')?.addEventListener('click', (e) => e.stopPropagation());
+      host.querySelector('#step4-pen-popover')?.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+      host.querySelector('#v9-pen-cancel')?.addEventListener('click', () => {
+        if (V9.penBackup) Object.assign(activePreset, V9.penBackup);
+        V9.penBackup = null;
+        Step4State.openPopover = null;
+        renderStep4Subbar();
+      });
+      host.querySelector('#v9-pen-done')?.addEventListener('click', () => {
+        V9.penBackup = null;
+        Step4State.openPopover = null;
+        saveState();
+        renderStep4Subbar();
+      });
+
+      host.querySelectorAll('[data-v9-pen-type]').forEach((b) => {
+        b.addEventListener('click', () => {
+          activePreset.type = b.dataset.v9PenType;
+          if (activePreset.type === 'highlighter' && activePreset.opacity > 0.7) activePreset.opacity = 0.45;
+          else if (activePreset.type === 'pen' && activePreset.opacity < 0.7) activePreset.opacity = 1.0;
+          saveState();
+          renderStep4Subbar();
+        });
+      });
+
+      host.querySelectorAll('[data-v9-dash]').forEach((r) => {
+        r.addEventListener('click', () => {
+          activePreset.dashed = r.dataset.v9Dash === 'true';
+          saveState();
+          renderStep4Subbar();
+        });
+      });
+
+      host.querySelectorAll('[data-v9-pen-color]').forEach((sw) => {
+        sw.addEventListener('click', () => {
+          const hex = sw.dataset.v9PenColor;
+          activePreset.color = hex;
+          V9.recentColors = [hex, ...V9.recentColors.filter((c) => c.toLowerCase() !== hex.toLowerCase())].slice(0, 5);
+          saveState();
+          renderStep4Subbar();
+        });
+      });
+
+      host.querySelector('#step4-width-slider')?.addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        activePreset.width = val;
+        const valEl = host.querySelector('#step4-width-val');
+        if (valEl) valEl.textContent = val.toFixed(1);
+        const dot = host.querySelector(`[data-step4-pen-id="${activePreset.id}"] span`);
+        if (dot) dot.style.height = `${Math.max(2, Math.min(13, val * 0.72))}px`;
+        const pv = host.querySelector('#step4-pen-live-preview');
+        if (pv) pv.style.height = `${Math.max(2, Math.min(20, val))}px`;
+        saveState();
+      });
+
+      host.querySelector('#step4-opacity-slider')?.addEventListener('input', (e) => {
+        const pct = parseInt(e.target.value, 10);
+        const alpha = Math.max(0.1, Math.min(1, pct / 100));
+        activePreset.opacity = alpha;
+        const valEl = host.querySelector('#step4-opacity-val');
+        if (valEl) valEl.textContent = `${pct}%`;
+        const dot = host.querySelector(`[data-step4-pen-id="${activePreset.id}"] span`);
+        if (dot) dot.style.opacity = String(alpha);
+        const pv = host.querySelector('#step4-pen-live-preview');
+        if (pv) pv.style.opacity = String(alpha);
+        saveState();
+      });
+
+      v9UpgradeLiquidGlassControls(host);
+    };
+
+    /* ---------- D. ＋ メニュー内サブメニュー（図形 / インポート）（IMG_5583） ---------- */
+    function v9SetupInsertSubmenus() {
+      const menu = document.getElementById('editor-insert-menu');
+      const mainBox = document.getElementById('v9-insert-main');
+      const subBox = document.getElementById('v9-insert-sub');
+      if (!menu || !mainBox || !subBox) return;
+
+      const showMain = () => {
+        mainBox.classList.remove('hidden');
+        subBox.classList.add('hidden');
+      };
+
+      document.getElementById('btn-editor-insert')?.addEventListener('click', showMain, true);
+
+      menu.addEventListener('click', (e) => {
+        const subTrig = e.target.closest('[data-v9-ins-sub]');
+        if (subTrig) {
+          e.stopImmediatePropagation();
+          const kind = subTrig.dataset.v9InsSub;
+          if (kind === 'shapes') {
+            subBox.innerHTML = `
+              <div class="v6-menu-sub-header">
+                <button type="button" class="v6-menu-back" data-v9-ins-back><span class="material-symbols-outlined" style="font-size:18px;">chevron_left</span>戻る</button>
+                <span class="v6-menu-sub-title">図形を追加</span><span class="w-10"></span>
+              </div>
+              <button type="button" class="m3-menu-item" data-v9-ins-shape="line"><span class="material-symbols-outlined">pen_size_2</span>直線</button>
+              <button type="button" class="m3-menu-item" data-v9-ins-shape="arrow"><span class="material-symbols-outlined">arrow_right_alt</span>矢印</button>
+              <button type="button" class="m3-menu-item" data-v9-ins-shape="rect"><span class="material-symbols-outlined">rectangle</span>四角形</button>
+              <button type="button" class="m3-menu-item" data-v9-ins-shape="ellipse"><span class="material-symbols-outlined">circle</span>楕円</button>
+            `;
+          } else {
+            subBox.innerHTML = `
+              <div class="v6-menu-sub-header">
+                <button type="button" class="v6-menu-back" data-v9-ins-back><span class="material-symbols-outlined" style="font-size:18px;">chevron_left</span>戻る</button>
+                <span class="v6-menu-sub-title">インポート</span><span class="w-10"></span>
+              </div>
+              <button type="button" class="m3-menu-item" data-v9-ins-pdf><span class="material-symbols-outlined">picture_as_pdf</span>PDFを読み込む</button>
+              <button type="button" class="m3-menu-item" data-v9-ins-img><span class="material-symbols-outlined">image</span>画像ファイルを読み込む</button>
+            `;
+          }
+          mainBox.classList.add('hidden');
+          subBox.classList.remove('hidden');
+          return;
+        }
+        if (e.target.closest('[data-v9-ins-back]')) {
+          e.stopPropagation();
+          showMain();
+          return;
+        }
+        const sh = e.target.closest('[data-v9-ins-shape]');
+        if (sh) {
+          e.stopPropagation();
+          menu.classList.add('hidden');
+          EditorRuntime.insertMenuOpen = false;
+          showMain();
+          Step4State.shapeMode = sh.dataset.v9InsShape;
+          setEditorActiveTool('pen');
+          showSnackbar('図形モードに切り替えました（ドラッグして描画）');
+          return;
+        }
+        if (e.target.closest('[data-v9-ins-pdf]')) {
+          e.stopPropagation();
+          menu.classList.add('hidden');
+          EditorRuntime.insertMenuOpen = false;
+          showMain();
+          document.getElementById('v4-pdf-file-input')?.click();
+          return;
+        }
+        if (e.target.closest('[data-v9-ins-img]')) {
+          e.stopPropagation();
+          menu.classList.add('hidden');
+          EditorRuntime.insertMenuOpen = false;
+          showMain();
+          document.getElementById('editor-image-file-input')?.click();
+        }
+      }, true);
+    }
+
+    /* ---------- E. 初期化（initApp から呼び出し） ---------- */
+    function initV9Features() {
+      try {
+        v9SetupInsertSubmenus();
+
+        // Liquid Glass モジュールの定義完了を待機して UI を自動アップグレード
+        Promise.all([
+          customElements.whenDefined('lg-switch'),
+          customElements.whenDefined('lg-slider'),
+        ]).then(() => {
+          V9.lgReady = true;
+          v9UpgradeLiquidGlassControls(document);
+        }).catch(() => {});
+
+        const vp = document.getElementById('editor-viewport');
+        if (vp) {
+          // iOS Safari 原生コンテキストメニュー・青い選択を完全抑止（テキスト編集欄を除く）
+          vp.addEventListener('contextmenu', (e) => {
+            if (!e.target.closest('[contenteditable="true"]')) e.preventDefault();
+          });
+          vp.addEventListener('selectstart', (e) => {
+            if (!e.target.closest('[contenteditable="true"]')) e.preventDefault();
+          });
+
+          // 選ぶモード：2秒長押しで挿入コールアウトメニュー表示
+          vp.addEventListener('pointerdown', (e) => {
+            v9ClearLongPressTimer();
+            if (AppState.currentView !== 'editor' || AppState.editorUi.activeTool !== 'select') return;
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            if (v5Touches().length >= 2) return;
+
+            const origin = { id: e.pointerId, x: e.clientX, y: e.clientY, pt: getEditorCanvasCoords(e.clientX, e.clientY) };
+            V9.longPressOrigin = origin;
+            V9.longPressTimer = setTimeout(() => {
+              V9.longPressTimer = 0;
+              if (!V9.longPressOrigin || v5Touches().length >= 2) return;
+              // 投げ縄・矩形選択の描きかけを取り消してコールアウト表示
+              Step4State.isSelectingArea = false;
+              Step4State.isMovingSelection = false;
+              Step4State.lassoPoints = [];
+              Step4State.selectRect = null;
+              Step4State.activePointerId = null;
+              V9.suppressNextUp = true;
+              try { window.getSelection()?.removeAllRanges(); } catch (_) {}
+              renderStep4Overlay();
+              v9ShowSelectCallout(origin.x, origin.y, origin.pt);
+            }, 2000);
+          }, true);
+
+          vp.addEventListener('pointermove', (e) => {
+            if (!V9.longPressOrigin || e.pointerId !== V9.longPressOrigin.id) return;
+            if (Math.hypot(e.clientX - V9.longPressOrigin.x, e.clientY - V9.longPressOrigin.y) > 12) {
+              v9ClearLongPressTimer();
+            }
+          }, true);
+
+          const stopLp = (e) => {
+            v9ClearLongPressTimer();
+            if (V9.suppressNextUp) {
+              V9.suppressNextUp = false;
+              e.stopImmediatePropagation();
+            }
+          };
+          vp.addEventListener('pointerup', stopLp, true);
+          vp.addEventListener('pointercancel', stopLp, true);
+        }
+
+        // コールアウト項目クリック＆外側タップ閉じ
+        document.getElementById('v9-select-callout')?.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-v9-call]');
+          if (!btn) return;
+          e.stopPropagation();
+          v9HandleSelectCalloutAction(btn.dataset.v9Call);
+        });
+        document.addEventListener('pointerdown', (e) => {
+          const co = document.getElementById('v9-select-callout');
+          if (co && !co.classList.contains('hidden') && !e.target.closest('#v9-select-callout')) {
+            v9HideSelectCallout();
+          }
+        }, true);
+      } catch (err) {
+        console.error('[v9] init failed', err);
+      }
+    }
+
     /* =========================================================================
        8. アプリケーション初期化エントリポイント
        ========================================================================= */
@@ -2704,6 +3252,7 @@
         if (typeof initV5Features === 'function') initV5Features();   // v5.0
         if (typeof initV6Features === 'function') initV6Features();   // v6.0
         if (typeof initV8Features === 'function') initV8Features();   // v8.0
+        if (typeof initV9Features === 'function') initV9Features();   // v9.0
 
         // 4. Step 1 単体実行時のプレビューパネル表示＆イベント設定
         bindStep1PreviewEvents();

@@ -2549,3 +2549,190 @@ html, body, body.h-screen {
 .step5-image-frame, .step5-textbox, .step5-handle {
   will-change: left, top, width, height;
 }
+
+/* ===== v9.0：Liquid Glass / 選択下線重なり解消 / Pen設定 / +メニュー / 長押しコールアウト ===== */
+:root {
+  --lg-accent: #007AFF;
+  --lg-on: #34c759;
+  --lg-surface: var(--md-surface-container-lowest);
+  --lg-track: #e5e7eb;
+  --lg-track-off: #d1d5db;
+  --lg-text: var(--md-on-surface);
+}
+:root[data-mode="dark"] {
+  --lg-surface: var(--md-surface-container);
+  --lg-track: #3a3a40;
+  --lg-track-off: #48484f;
+}
+
+/* Liquid Glass へアップグレード済み要素のネイティブ偽トラックを隠す */
+.m3-switch.v9-lg-done .m3-switch-track { display: none !important; }
+input[data-lg-hidden="1"] { display: none !important; }
+lg-switch { --lg-on: #34c759; display: inline-flex; align-items: center; }
+lg-slider { --lg-accent: #007AFF; width: 100%; display: block; }
+#opt-longPressDelay + lg-slider { width: 124px; }
+
+/* iOS Safari 青いテキスト／画像長押し選択の完全抑止（編集中のテキストボックス内を除く） */
+#editor-view,
+#editor-viewport,
+#editor-paper-stage,
+#editor-paper-stage canvas,
+#editor-objects-layer,
+.step5-image-frame {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+.step5-textbox-editor[contenteditable="true"] {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}
+
+/* ツールバー：選択中モードの下線と文字の重なり解消 ＋ サイズバランス調整（IMG_5581/5584） */
+#editor-main-toolbar { min-height: 54px !important; }
+.editor-tool-btn {
+  min-width: 46px !important;
+  height: 48px !important;
+  padding: 3px 7px 8px !important;
+  gap: 2px !important;
+}
+.editor-tool-btn .material-symbols-outlined { font-size: 21px !important; }
+.editor-tool-label { font-size: 10px !important; line-height: 1.15 !important; }
+.editor-tool-btn.is-active::after {
+  left: 9px !important;
+  right: 9px !important;
+  bottom: 2px !important;
+  height: 2px !important;
+}
+.editor-action-btn {
+  min-width: 40px !important;
+  height: 44px !important;
+  padding: 3px 5px 5px !important;
+  gap: 2px !important;
+}
+#btn-editor-pencil-only { border-radius: 8px !important; }
+#btn-editor-pencil-only[aria-pressed="true"] {
+  border-radius: 8px !important;
+  background-color: color-mix(in srgb, var(--md-primary) 13%, transparent) !important;
+  color: var(--md-primary) !important;
+  box-shadow: inset 0 -2px 0 var(--md-primary);
+}
+
+/* 2秒長押しコールアウト（IMG_5582 準拠） */
+.v9-select-callout {
+  position: fixed;
+  z-index: 9200;
+  transform: translate(-50%, calc(-100% - 14px));
+  display: inline-flex;
+  align-items: stretch;
+  background: rgba(28, 28, 30, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #FFFFFF;
+  border-radius: 10px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.34);
+  overflow: visible;
+  white-space: nowrap;
+}
+.v9-select-callout.hidden { display: none !important; }
+.v9-select-callout::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 7px solid rgba(28, 28, 30, 0.94);
+}
+.v9-select-callout button {
+  border: 0;
+  background: transparent;
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 10px 12px;
+  cursor: pointer;
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+}
+.v9-select-callout button:last-child { border-right: none; }
+.v9-select-callout button:active { background: rgba(255, 255, 255, 0.16); }
+
+/* ＋ 挿入メニュー（IMG_5583 準拠） */
+.v9-insert-menu {
+  overflow: visible !important;
+  border-radius: 12px !important;
+  padding: 2px 0 !important;
+  background: var(--md-surface-container-lowest) !important;
+  box-shadow: 0 10px 32px rgba(0,0,0,.22) !important;
+}
+.v9-insert-menu::before {
+  content: ''; position: absolute; top: -7px; left: 16px; width: 14px; height: 14px;
+  background: var(--md-surface-container-lowest); transform: rotate(45deg);
+  border-left: 1px solid var(--md-outline-variant); border-top: 1px solid var(--md-outline-variant);
+}
+.v9-insert-menu .m3-menu-item {
+  padding: 10px 14px !important;
+  border-bottom: 1px solid color-mix(in srgb, var(--md-outline-variant) 50%, transparent);
+  font-size: 13.5px !important;
+}
+.v9-insert-menu .m3-menu-item:last-child { border-bottom: none; }
+.v9-insert-menu .m3-menu-item .material-symbols-outlined { font-size: 19px; color: var(--md-on-surface-variant); }
+.v9-insert-menu .v9-chev { font-size: 18px !important; opacity: 0.65; }
+
+/* ペン設定パネル（IMG_5581 準拠） */
+.v9-pen-panel {
+  width: min(94vw, 496px);
+  background: color-mix(in srgb, var(--md-surface-container) 97%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 16px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.24);
+  overflow: hidden;
+  color: var(--md-on-surface);
+}
+.v9-pen-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--md-surface-container-low);
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+.v9-pen-head button {
+  border: 0; background: transparent; color: #C62828; font-size: 13.5px; font-weight: 600; cursor: pointer; padding: 4px 6px;
+}
+.v9-pen-styles {
+  display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px;
+}
+.v9-pen-preview-circle {
+  width: 44px; height: 44px; border-radius: 50%; background: #FFFFFF;
+  border: 1px solid var(--md-outline-variant); display: flex; align-items: center; justify-content: center; padding: 0 7px; flex-shrink: 0;
+}
+.v9-pen-style-btn {
+  width: 42px; height: 38px; border-radius: 10px; border: 1.5px solid transparent; background: transparent;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--md-on-surface);
+}
+.v9-pen-style-btn.is-active {
+  background: color-mix(in srgb, var(--md-on-surface) 10%, transparent);
+  border-bottom: 2.5px solid #1C1B1F;
+}
+.v9-pen-grid {
+  display: grid; grid-template-columns: 1fr 1.15fr; gap: 12px; padding: 6px 14px 14px;
+}
+@media (max-width: 460px) { .v9-pen-grid { grid-template-columns: 1fr; } }
+.v9-pen-box {
+  background: var(--md-surface-container-lowest);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.v9-pen-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 11px; font-size: 13px; border-bottom: 1px solid var(--md-outline-variant); cursor: pointer;
+}
+.v9-pen-row:last-child { border-bottom: none; }
+.v9-pen-swatch-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.v9-swatch {
+  width: 26px; height: 26px; border-radius: 5px; border: 1.5px solid rgba(0,0,0,0.15); cursor: pointer;
+}
+.v9-swatch.is-active { outline: 2px solid #007AFF; outline-offset: 2px; }
