@@ -2736,3 +2736,138 @@ lg-slider { --lg-accent: #007AFF; width: 100%; display: block; }
   width: 26px; height: 26px; border-radius: 5px; border: 1.5px solid rgba(0,0,0,0.15); cursor: pointer;
 }
 .v9-swatch.is-active { outline: 2px solid #007AFF; outline-offset: 2px; }
+
+/* =====================================================================
+   v10.0：ホーム／設定UI再現度向上・軽量化・接続中アニメーション
+   ===================================================================== */
+
+/* --- 1. ホーム画面（本家サイズ準拠：アイコン・文字・余白を大きく） --- */
+@media (min-width: 768px) {
+  #home-top-bar { height: 58px !important; padding-left: 14px !important; padding-right: 16px !important; }
+  #home-top-bar .m3-icon-btn { width: 46px !important; height: 46px !important; }
+  #home-top-bar .m3-icon-btn .material-symbols-outlined { font-size: 31px !important; font-weight: 300; }
+  #btn-toggle-drawer .material-symbols-outlined { font-size: 30px !important; }
+  #home-user-profile { font-size: 17.5px !important; font-weight: 500 !important; }
+  #btn-metamoji-brand { width: 38px !important; height: 38px !important; border-radius: 9px !important; }
+  #btn-metamoji-brand svg { width: 24px !important; height: 24px !important; }
+
+  #home-drawer { width: 300px !important; }
+  .m3-nav-item, .m3-tree-item {
+    min-height: 51px !important; border-radius: 0 !important; margin: 0 !important;
+    padding-top: 6px !important; padding-bottom: 6px !important;
+    font-size: 14.5px !important; font-weight: 700 !important; gap: 12px !important;
+  }
+  .m3-nav-item .material-symbols-outlined, .m3-tree-item .material-symbols-outlined { font-size: 32px !important; font-weight: 300; }
+  .m3-nav-item.is-selected { background-color: #D8D8DB !important; color: var(--md-on-surface) !important; }
+  :root[data-mode="dark"] .m3-nav-item.is-selected { background-color: #3A3A40 !important; }
+  #sidebar-folder-tree { padding: 6px 0 !important; }
+  #sidebar-folder-tree > div > div { margin: 0 !important; }
+
+  #box-header-icon { font-size: 32px !important; }
+  #box-header-title { font-size: 16.5px !important; font-weight: 700 !important; }
+  #box-note-count { font-size: 14px !important; }
+  #home-box-section > div:first-child { padding: 14px 20px 8px !important; }
+  #home-box-section > div:nth-child(2) { padding-left: 20px !important; padding-right: 20px !important; padding-bottom: 12px !important; }
+  .m3-segment { height: 40px !important; border-radius: 8px !important; }
+  .m3-segment-btn { padding: 0 15px !important; font-size: 14px !important; }
+  .m3-segment-btn .material-symbols-outlined { font-size: 25px !important; }
+  #btn-toggle-select-mode { height: 38px !important; font-size: 14px !important; padding: 0 18px !important; }
+  #home-box-section .note-card-wrap { zoom: 1.2; }
+  #sidebar-class-label { font-size: 13px !important; }
+}
+
+/* --- 2. 軽量化：描画負荷の高い効果をモーダル／スイッチ類から排除 --- */
+#step6-system-options-modal, #step6-system-options-modal * {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+#step6-system-options-modal .step6-drawer-panel { will-change: transform; contain: layout paint; }
+.m3-switch-track, .m3-switch-thumb { will-change: transform; }
+
+/* --- 3. iOS風スイッチ（軽量CSS・Liquid Glass調の白ノブ） --- */
+.m3-switch { -webkit-tap-highlight-color: transparent; }
+.m3-switch-track {
+  width: 52px !important; height: 32px !important; border: 0 !important; box-sizing: border-box !important;
+  border-radius: 16px !important; background-color: #C9C9CE !important;
+  transition: background-color 160ms ease !important;
+}
+.m3-switch-thumb {
+  left: 2px !important; top: 2px !important; width: 28px !important; height: 28px !important;
+  background-color: #FFFFFF !important; box-shadow: 0 2px 5px rgba(0,0,0,.28), 0 0 0 .5px rgba(0,0,0,.06) !important;
+  transition: transform 180ms cubic-bezier(.3,.9,.3,1) !important;
+}
+.m3-switch-thumb::after { display: none !important; }
+.m3-switch:hover .m3-switch-thumb { box-shadow: 0 2px 5px rgba(0,0,0,.28) !important; }
+.m3-switch input:checked + .m3-switch-track { background-color: #34C759 !important; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55); }
+.m3-switch input:checked + .m3-switch-track .m3-switch-thumb {
+  transform: translateX(20px) !important; width: 28px !important; height: 28px !important; background-color: #FFFFFF !important;
+}
+.m3-switch input:active + .m3-switch-track .m3-switch-thumb { width: 28px !important; }
+:root[data-mode="dark"] .m3-switch-track { background-color: #4A4A50 !important; }
+:root[data-mode="dark"] .m3-switch input:checked + .m3-switch-track { background-color: #30D158 !important; }
+
+/* --- 4. iOS風スライダー（白い楕円ノブ＋青い進捗） --- */
+#step6-system-options-modal input[type="range"], .v9-pen-panel input[type="range"], #v4-layer-rows input[type="range"],
+#step4-width-slider, #step4-opacity-slider {
+  -webkit-appearance: none; appearance: none; background: transparent; height: 30px; cursor: pointer;
+  --pct: 50%; accent-color: #007AFF; touch-action: none;
+}
+#step6-system-options-modal input[type="range"] { width: 128px !important; }
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 3px;
+  background: linear-gradient(to right, #007AFF 0, #007AFF var(--pct), #E5E5EA var(--pct), #E5E5EA 100%);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 46px; height: 28px; margin-top: -11px; border-radius: 14px;
+  background: #fff; border: 0; box-shadow: 0 2px 6px rgba(0,0,0,.3), 0 0 0 .5px rgba(0,0,0,.08);
+}
+input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: #E5E5EA; }
+input[type="range"]::-moz-range-progress { height: 6px; border-radius: 3px; background: #007AFF; }
+input[type="range"]::-moz-range-thumb { width: 46px; height: 28px; border-radius: 14px; background: #fff; border: 0; box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+
+/* --- 5. システムオプション（IMG_5599 準拠：色・角丸・サイズ・配置） --- */
+:root[data-mode="light"] #step6-system-options-modal .step6-drawer-panel { background-color: #EFEFF0 !important; }
+#step6-system-options-modal .step6-drawer-panel > div:first-child {
+  height: 56px !important; background-color: #F6F6F7 !important; border-bottom: 1px solid #D1D1D4 !important;
+}
+#step6-system-options-modal #sysopt-title { font-size: 17.5px !important; font-weight: 600 !important; color: #2E2E33; }
+#btn-sysopt-cancel, #btn-sysopt-done { color: #E0242B !important; font-size: 17px !important; font-weight: 400 !important; }
+#step6-system-options-modal #sysopt-main-view { padding: 14px 12px 28px !important; }
+#step6-system-options-modal .step6-opt-group {
+  border-radius: 3px !important; border: 1px solid #C8C8CC !important; background: #FFFFFF !important; box-shadow: none !important;
+}
+#step6-system-options-modal .step6-opt-row { min-height: 49px !important; padding: 7px 16px !important; border-bottom: 1px solid #D4D4D8 !important; }
+#step6-system-options-modal .step6-opt-row:last-child { border-bottom: 0 !important; }
+#step6-system-options-modal .step6-opt-row > span, #step6-system-options-modal .step6-opt-subrow > span,
+#step6-system-options-modal .step6-opt-row .text-sm { font-size: 16px !important; font-weight: 700 !important; color: #3A3A3F; }
+#step6-system-options-modal .step6-opt-subrow { padding: 6px 16px 10px 16px !important; }
+#step6-system-options-modal .space-y-1\.5 > div.px-2, #step6-system-options-modal .px-2.text-xs { font-size: 14.5px !important; font-weight: 500 !important; color: #5B5B60 !important; }
+#step6-system-options-modal .m3-segment { height: 34px !important; border-radius: 2px !important; border: 1px solid #C8C8CC !important; }
+#step6-system-options-modal .m3-segment-btn { font-size: 14.5px !important; padding: 0 14px !important; font-weight: 400 !important; }
+#step6-system-options-modal .m3-segment-btn.is-active { background-color: #E4E4E7 !important; color: #2E2E33 !important; }
+:root[data-mode="dark"] #step6-system-options-modal .step6-drawer-panel { background-color: #1C1C1F !important; }
+:root[data-mode="dark"] #step6-system-options-modal .step6-opt-group { background: #2A2A2E !important; border-color: #444 !important; }
+:root[data-mode="dark"] #step6-system-options-modal .step6-opt-row > span,
+:root[data-mode="dark"] #step6-system-options-modal .step6-opt-row .text-sm { color: #EDEDF0 !important; }
+
+/* --- 6. 接続アニメーション（ノートを開く時） --- */
+#v10-open-layer { position: fixed; inset: 0; z-index: 9000; pointer-events: none; display: none; }
+#v10-open-layer.is-on { display: block; pointer-events: auto; }
+#v10-open-dark {
+  position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -31px 0 0 -31px;
+  background: rgba(70,70,72,.94); border-radius: 3px; display: none; align-items: center; justify-content: center;
+}
+#v10-open-dark.is-on { display: flex; }
+#v10-connecting-dim { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: none; }
+#v10-connecting-dim.is-on { display: block; }
+#v10-connecting-box {
+  position: absolute; left: 50%; top: 50%; width: 420px; max-width: 70vw; height: 178px; margin: -89px 0 0 -210px;
+  background: rgba(60,60,62,.95); border-radius: 8px; color: #fff; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 16px; font-size: 20px; font-weight: 600;
+}
+.v9-ios-spinner.v10-light span { background: #E8E8EC; }
+#v10-toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 9001; padding: 20px 44px; border-radius: 8px;
+  background: rgba(70,70,72,.96); color: #fff; font-size: 22px; font-weight: 500; white-space: nowrap;
+  opacity: 0; transition: opacity 180ms ease; pointer-events: none;
+}
+#v10-toast.is-on { opacity: 1; }

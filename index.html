@@ -11,6 +11,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="AmiMoji" />
   <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="preload" as="image" href="./icon-512.png" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
@@ -18,8 +19,8 @@
   <!-- Google Fonts (Noto Sans JP & Material Symbols Outlined) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" /></noscript>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Jost:wght@300;400&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Jost:wght@300;400&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" /></noscript>
 
   <!-- Tailwind CSS CDN & M3 Token Binding -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -63,7 +64,6 @@
     };
   </script>
 
-  <script type="module" src="https://liquidglass.dev/lib/components.js" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="./style.css" />
   <style>
     #v7-splash {
@@ -111,26 +111,20 @@
     .v9-ios-spinner span:nth-child(8) { transform: rotate(315deg); animation-delay: 0s; }
     @keyframes v7BrandIn { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
     @keyframes v9IosFade { 0% { opacity: 0.95; } 100% { opacity: 0.16; } }
+
+    #v7-splash-brand { gap: 52px !important; }
+    #v10-logo { width: 276px; height: 276px; border-radius: 22.5%; display:block; filter: drop-shadow(0 4px 10px rgba(216,34,46,.18)); }
+    .v7-splash-title { font-family: "Jost", "Futura", "Century Gothic", "Avenir Next", "Noto Sans JP", sans-serif !important; font-size: 31px !important; font-weight: 300 !important; letter-spacing: .01em !important; }
+    .v7-splash-title b { font-weight: 300 !important; color: #F0182E !important; }
+    .v7-splash-title span { color: #4A4A4E !important; font-weight: 300 !important; }
+    @media (max-width: 700px) { #v10-logo { width: 190px; height: 190px; } .v7-splash-title { font-size: 24px !important; } }
   </style>
 </head>
 <body class="h-screen w-screen overflow-hidden antialiased">
   <!-- [v7.0] 起動時即座に表示される2秒スプラッシュ（ロゴ＋タイトル → ローディング） -->
   <div id="v7-splash" aria-label="AmiMoji ClassRoom 起動中">
     <div id="v7-splash-brand">
-      <svg viewBox="0 0 512 512" width="96" height="96" fill="none" aria-hidden="true" style="filter: drop-shadow(0 8px 18px rgba(181,36,43,0.24));">
-        <defs>
-          <linearGradient id="v7sp-bg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#E53935" />
-            <stop offset="55%" stop-color="#B5242B" />
-            <stop offset="100%" stop-color="#871419" />
-          </linearGradient>
-        </defs>
-        <rect x="16" y="16" width="480" height="480" rx="116" fill="url(#v7sp-bg)" />
-        <path d="M118 378 C158 286 206 178 248 116 C255 106 268 106 274 118 C302 184 328 284 352 368 C362 392 384 392 406 364"
-              stroke="#FFFFFF" stroke-width="38" stroke-linecap="round" stroke-linejoin="round" />
-        <path d="M104 282 C186 250 288 232 396 226" stroke="#FFDAD8" stroke-width="26" stroke-linecap="round" />
-        <path d="M350 104 L402 128 L378 178" stroke="#FFDAD8" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
+      <img id="v10-logo" src="./icon-512.png" alt="" width="276" height="276" decoding="async" />
       <div class="v7-splash-title"><b>AmiMoji</b> <span>ClassRoom</span></div>
     </div>
     <div id="v7-splash-loader"><div class="v9-ios-spinner" role="progressbar" aria-label="読み込み中"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
@@ -230,16 +224,9 @@
           <button id="btn-metamoji-brand"
                   type="button"
                   class="ml-1 w-9 h-9 rounded-xl flex items-center justify-center shadow-sm transition-transform active:scale-95 cursor-pointer border-0"
-                  style="background: linear-gradient(145deg, #C62828, #9E1B20);"
+                  style="background:none;padding:0;overflow:hidden;"
                   title="AmiMoji ClassRoom — クリックでテーマ切替"
-                  aria-label="AmiMoji ClassRoom">
-            <svg viewBox="0 0 36 36" class="w-5 h-5" fill="none" aria-hidden="true">
-              <path d="M8.5 26.5C11.5 20 14.8 12.5 17.5 8.2C18.1 7.4 19 7.4 19.5 8.3C21.5 13 23.4 20 25.1 25.8C25.8 27.5 27.3 27.5 28.8 25.5"
-                    stroke="#FFFFFF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M7.5 20C13.2 17.8 20.4 16.4 28 16" stroke="#FFDAD8" stroke-width="1.9" stroke-linecap="round" />
-              <path d="M24.8 7.5L28.5 9.2L26.8 12.7" stroke="#FFDAD8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
+                  aria-label="AmiMoji ClassRoom"><img src="./icon-192.png" alt="" style="width:100%;height:100%;display:block;border-radius:inherit;" draggable="false" /></button>
         </div>
       </header>
 
@@ -2238,5 +2225,12 @@
     <button type="button" data-v9-call="item">アイテムを追加</button>
     <button type="button" data-v9-call="shape">図形を追加</button>
   </div>
+
+  <!-- [v10.0] ノートを開く際の接続アニメーション -->
+  <div id="v10-open-layer" aria-hidden="true">
+    <div id="v10-open-dark"><div class="v9-ios-spinner v10-light" role="progressbar"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
+    <div id="v10-connecting-dim"><div id="v10-connecting-box"><div class="v9-ios-spinner v10-light" role="progressbar"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><span>接続中…</span></div></div>
+  </div>
+  <div id="v10-toast" role="status">接続しました。</div>
 </body>
 </html>

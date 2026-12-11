@@ -3231,6 +3231,65 @@
     /* =========================================================================
        8. アプリケーション初期化エントリポイント
        ========================================================================= */
+    /* =====================================================================
+       v10.0：ノート接続アニメーション／軽量スライダー同期
+       ===================================================================== */
+    const V10 = { busy: false };
+
+    function v10Toast(text, ms) {
+      const t = document.getElementById('v10-toast');
+      if (!t) return;
+      const tb = document.getElementById('editor-main-toolbar');
+      const bottom = tb ? tb.getBoundingClientRect().bottom : 90;
+      t.textContent = text;
+      t.style.top = Math.round(bottom + 28) + 'px';
+      t.classList.add('is-on');
+      setTimeout(() => t.classList.remove('is-on'), ms);
+    }
+
+    function initV10Features() {
+      // Liquid Glass は重いため無効化（軽量CSSスイッチ／スライダーを使用）
+      V9.lgReady = false;
+
+      const origOpen = window.openNoteEditor;
+      if (typeof origOpen === 'function') {
+        window.openNoteEditor = function (noteId) {
+          if (V10.busy) return;
+          if (AppState.currentView === 'editor') { origOpen(noteId); return; }
+          const layer = document.getElementById('v10-open-layer');
+          const dark = document.getElementById('v10-open-dark');
+          const dim = document.getElementById('v10-connecting-dim');
+          if (!layer || !dark || !dim) { origOpen(noteId); return; }
+          V10.busy = true;
+          layer.classList.add('is-on');
+          dark.classList.add('is-on');                       // ① 0.5秒：中央ダーク＋ローディング
+          setTimeout(() => {
+            dark.classList.remove('is-on');
+            origOpen(noteId);                                  // ノート画面へ
+            setTimeout(() => {                                 // ② 0.3秒後に「接続中…」0.5秒
+              dim.classList.add('is-on');
+              setTimeout(() => {
+                dim.classList.remove('is-on');
+                layer.classList.remove('is-on');
+                V10.busy = false;
+                v10Toast('接続しました。', 1700);              // ③ ツールバー直下に表示
+              }, 500);
+            }, 300);
+          }, 500);
+        };
+      }
+
+      // スライダーの進捗色同期（--pct）
+      const sync = (el) => {
+        const min = Number(el.min || 0), max = Number(el.max || 100), v = Number(el.value);
+        el.style.setProperty('--pct', (max > min ? ((v - min) / (max - min)) * 100 : 0) + '%');
+      };
+      const syncAll = () => document.querySelectorAll('input[type="range"]').forEach(sync);
+      document.addEventListener('input', (e) => { if (e.target && e.target.type === 'range') sync(e.target); }, true);
+      document.addEventListener('click', () => setTimeout(syncAll, 60), true);
+      syncAll();
+    }
+
     function initApp() {
       try {
         // 1. localStorage から状態を復元（初回はデフォルトデータを投入）
@@ -3253,6 +3312,7 @@
         if (typeof initV6Features === 'function') initV6Features();   // v6.0
         if (typeof initV8Features === 'function') initV8Features();   // v8.0
         if (typeof initV9Features === 'function') initV9Features();   // v9.0
+        if (typeof initV10Features === 'function') initV10Features(); // v10.0
 
         // 4. Step 1 単体実行時のプレビューパネル表示＆イベント設定
         bindStep1PreviewEvents();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amimoji-classroom-v9.0.1';
+const CACHE_NAME = 'amimoji-classroom-v10.1.0';
 
 const APP_SHELL_ASSETS = [
   './',
