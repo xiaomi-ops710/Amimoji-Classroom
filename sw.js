@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amimoji-classroom-v10.1.0';
+const CACHE_NAME = 'amimoji-classroom-v11.0.0';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -32,15 +32,18 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin === self.location.origin) {
-    // ネットワーク優先（常に最新の全ファイルを揃えて取得。オフライン時のみキャッシュ）
+    // キャッシュ優先＋バックグラウンド更新（PWA起動時のスプラッシュ即時表示のため）
     event.respondWith(
-      fetch(req, { cache: 'no-cache' }).then((res) => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-        }
-        return res;
-      }).catch(() => caches.match(req).then((c) => c || caches.match('./index.html')))
+      caches.match(req).then((cached) => {
+        const net = fetch(req).then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        }).catch(() => cached);
+        return cached || net;
+      })
     );
     return;
   }

@@ -22,48 +22,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Jost:wght@300;400&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Jost:wght@300;400&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" /></noscript>
 
-  <!-- Tailwind CSS CDN & M3 Token Binding -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    // Tailwind CSS カスタムテーマ設定（M3 CSS変数と連携）
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Noto Sans JP"', 'system-ui', '-apple-system', 'sans-serif'],
-          },
-          colors: {
-            md: {
-              primary: 'var(--md-primary)',
-              'on-primary': 'var(--md-on-primary)',
-              'primary-container': 'var(--md-primary-container)',
-              'on-primary-container': 'var(--md-on-primary-container)',
-              secondary: 'var(--md-secondary)',
-              'on-secondary': 'var(--md-on-secondary)',
-              'secondary-container': 'var(--md-secondary-container)',
-              'on-secondary-container': 'var(--md-on-secondary-container)',
-              tertiary: 'var(--md-tertiary)',
-              'tertiary-container': 'var(--md-tertiary-container)',
-              surface: 'var(--md-surface)',
-              'surface-dim': 'var(--md-surface-dim)',
-              'surface-lowest': 'var(--md-surface-container-lowest)',
-              'surface-low': 'var(--md-surface-container-low)',
-              'surface-container': 'var(--md-surface-container)',
-              'surface-high': 'var(--md-surface-container-high)',
-              'surface-highest': 'var(--md-surface-container-highest)',
-              'on-surface': 'var(--md-on-surface)',
-              'on-surface-variant': 'var(--md-on-surface-variant)',
-              outline: 'var(--md-outline)',
-              'outline-variant': 'var(--md-outline-variant)',
-              error: 'var(--md-error)',
-              'error-container': 'var(--md-error-container)',
-            },
-          },
-        },
-      },
-    };
-  </script>
-
+<script type="module" src="https://liquidglass.dev/lib/components.js" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="./style.css" />
   <style>
     #v7-splash {
@@ -124,7 +83,7 @@
   <!-- [v7.0] 起動時即座に表示される2秒スプラッシュ（ロゴ＋タイトル → ローディング） -->
   <div id="v7-splash" aria-label="AmiMoji ClassRoom 起動中">
     <div id="v7-splash-brand">
-      <img id="v10-logo" src="./icon-512.png" alt="" width="276" height="276" decoding="async" />
+      <img id="v10-logo" src="./icon-512.png" alt="" width="276" height="276" decoding="sync" fetchpriority="high" />
       <div class="v7-splash-title"><b>AmiMoji</b> <span>ClassRoom</span></div>
     </div>
     <div id="v7-splash-loader"><div class="v9-ios-spinner" role="progressbar" aria-label="読み込み中"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div></div>
@@ -2205,7 +2164,49 @@
        アプリケーションメインスクリプト（Vanilla JS）
        ========================================================================= -->
 
-  <script defer src="./core.js"></script>
+  <!-- Tailwind CSS CDN & M3 Token Binding -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Tailwind CSS カスタムテーマ設定（M3 CSS変数と連携）
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans JP"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            md: {
+              primary: 'var(--md-primary)',
+              'on-primary': 'var(--md-on-primary)',
+              'primary-container': 'var(--md-primary-container)',
+              'on-primary-container': 'var(--md-on-primary-container)',
+              secondary: 'var(--md-secondary)',
+              'on-secondary': 'var(--md-on-secondary)',
+              'secondary-container': 'var(--md-secondary-container)',
+              'on-secondary-container': 'var(--md-on-secondary-container)',
+              tertiary: 'var(--md-tertiary)',
+              'tertiary-container': 'var(--md-tertiary-container)',
+              surface: 'var(--md-surface)',
+              'surface-dim': 'var(--md-surface-dim)',
+              'surface-lowest': 'var(--md-surface-container-lowest)',
+              'surface-low': 'var(--md-surface-container-low)',
+              'surface-container': 'var(--md-surface-container)',
+              'surface-high': 'var(--md-surface-container-high)',
+              'surface-highest': 'var(--md-surface-container-highest)',
+              'on-surface': 'var(--md-on-surface)',
+              'on-surface-variant': 'var(--md-on-surface-variant)',
+              outline: 'var(--md-outline)',
+              'outline-variant': 'var(--md-outline-variant)',
+              error: 'var(--md-error)',
+              'error-container': 'var(--md-error-container)',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+    <script defer src="./core.js"></script>
   <script defer src="./app.js"></script>
 
   <!-- [v8.0] 外部アプリからの画像／PDFドロップ受け入れオーバーレイ -->

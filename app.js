@@ -559,7 +559,7 @@
           const fit = Math.min(W / vp1.width, H / vp1.height);
           const dw = vp1.width * fit;
           const dh = vp1.height * fit;
-          const rs = Math.min(3, 1700 / Math.max(vp1.width, vp1.height));   // 高解像度（長辺約1700px）
+          const rs = Math.min(4, v11PdfLongSide(pdf.numPages) / Math.max(vp1.width, vp1.height));   // 高解像度（ページ数に応じ自動調整）
           const vp = pg.getViewport({ scale: rs });
           const cv = document.createElement('canvas');
           cv.width = Math.ceil(vp.width);
@@ -568,7 +568,7 @@
           cctx.fillStyle = '#FFFFFF';
           cctx.fillRect(0, 0, cv.width, cv.height);
           await pg.render({ canvasContext: cctx, viewport: vp }).promise;
-          const src = cv.toDataURL('image/jpeg', 0.82);
+          const src = v11FitJpeg(cv, v11Budget(pdf.numPages));
           cv.width = cv.height = 0;
 
           const np = createEmptyPage({ orientation: landscape ? 'landscape' : 'portrait' });
@@ -724,13 +724,13 @@
     function v4Shutter() {
       const v = document.getElementById('v4-camera-video');
       if (!v || !v.videoWidth) { showSnackbar('カメラの準備中です。少し待ってからもう一度押してください。'); return; }
-      const maxSide = 1600;
+      const maxSide = 2400;
       const ratio = Math.min(1, maxSide / Math.max(v.videoWidth, v.videoHeight));
       const cv = document.createElement('canvas');
       cv.width = Math.round(v.videoWidth * ratio);
       cv.height = Math.round(v.videoHeight * ratio);
       cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
-      const dataUrl = cv.toDataURL('image/jpeg', 0.9);
+      const dataUrl = v11FitJpeg(cv, Math.min(1500000, v11Budget(1)), 0.92);
 
       if (AppState.systemOptions.saveCapturedMediaToAlbum) {
         const d = new Date();
@@ -860,6 +860,61 @@
     };
 
     /* ---------- B. ズーム＆パン基盤 ---------- */
+
+    /* =====================================================================
+       v11.0：取り込み画質の向上（保存容量に合わせて自動で品質を調整）／マルチタッチ堅牢化
+       ===================================================================== */
+    function v11PdfLongSide(n) { return n <= 2 ? 2600 : n <= 5 ? 2200 : n <= 10 ? 1800 : n <= 20 ? 1500 : 1200; }
+    function v11Budget(n) {
+      let used = 0;
+      try { used = JSON.stringify(AppState).length; } catch (_) { used = 0; }
+      return Math.max(350000, Math.floor((4400000 - used) / Math.max(1, n)));
+    }
+    /** canvas を JPEG 化。maxChars を超える場合のみ品質→解像度の順で段階的に落とす */
+    function v11FitJpeg(cv, maxChars, q0 = 0.92) {
+      let c = cv;
+      let url = c.toDataURL('image/jpeg', q0);
+      if (url.length <= maxChars) return url;
+      for (const q of [0.86, 0.8, 0.74]) {
+        url = c.toDataURL('image/jpeg', q);
+        if (url.length <= maxChars) return url;
+      }
+      let guard = 0;
+      while (url.length > maxChars && Math.max(c.width, c.height) > 900 && guard++ < 8) {
+        const t = document.createElement('canvas');
+        t.width = Math.round(c.width * 0.85); t.height = Math.round(c.height * 0.85);
+        const x = t.getContext('2d');
+        x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+        x.drawImage(c, 0, 0, t.width, t.height);
+        c = t;
+        url = c.toDataURL('image/jpeg', 0.8);
+      }
+      return url;
+    }
+
+    /* マルチタッチ：実タッチ数との突き合わせで取りこぼしたポインターを除去 */
+    function v11ReconcileTouches(te) {
+      if (!te || !te.touches) return;
+      const real = Array.from(te.touches);
+      const entries = Array.from(V5.pointers.entries()).filter(([, p]) => p.type === 'touch');
+      if (entries.length > real.length) {
+        const keep = new Set();
+        real.forEach((t) => {
+          let best = null, bd = Infinity;
+          entries.forEach(([id, p]) => {
+            if (keep.has(id)) return;
+            const d = Math.hypot(p.x - t.clientX, p.y - t.clientY);
+            if (d < bd) { bd = d; best = id; }
+          });
+          if (best != null) keep.add(best);
+        });
+        entries.forEach(([id]) => { if (!keep.has(id)) V5.pointers.delete(id); });
+      }
+      if (V5.g && V5.g.active) {
+        if (v5Touches().length === 0) v5EndGesture(); else v5Rebase();
+      }
+    }
+
     function v5ClampZoom(z) { return Math.max(0.5, Math.min(3.0, z)); }
     function v5Touches() { return Array.from(V5.pointers.values()).filter((p) => p.type === 'touch'); }
     function v5PenDown() {
@@ -1023,7 +1078,7 @@
     function v5OnPointerDown(e) {
       if (AppState.currentView !== 'editor' || e.pointerType === 'mouse') return;
       const now = performance.now();
-      V5.pointers.forEach((p, id) => { if (now - p.t > 4000) V5.pointers.delete(id); });   // 取りこぼし掃除
+      V5.pointers.forEach((p, id) => { if (p.type === 'pen' && now - p.t > 4000) V5.pointers.delete(id); });   // 取りこぼし掃除（指はタッチ数突き合わせで管理）
       const vp = e.currentTarget;
 
       if (e.pointerType === 'pen') {
@@ -1072,6 +1127,7 @@
       if (p) { p.x = e.clientX; p.y = e.clientY; p.t = performance.now(); }
       if (e.pointerType !== 'touch') return;
       if (v5PenDown()) { e.stopImmediatePropagation(); return; }
+      if (V5.g && V5.g.active && v5Touches().length === 0) { v5EndGesture(); return; }
       if (V5.g && V5.g.active) {
         e.stopImmediatePropagation();
         if (!V5.raf) V5.raf = requestAnimationFrame(v5GestureFrame);
@@ -1226,13 +1282,13 @@
         const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
         const total = pdf.numPages;
         // localStorage 容量を考慮し、ページ数に応じて解像度を調整
-        const longSide = total <= 5 ? 1700 : total <= 15 ? 1400 : 1100;
+        const longSide = v11PdfLongSide(total);
         const pages = [];
         for (let i = 1; i <= total; i++) {
           showStep6WaitOverlay(`${MSG} (${i} / ${total})`);
           const pg = await pdf.getPage(i);
           const v1 = pg.getViewport({ scale: 1 });
-          const vp = pg.getViewport({ scale: Math.min(3, longSide / Math.max(v1.width, v1.height)) });
+          const vp = pg.getViewport({ scale: Math.min(4, longSide / Math.max(v1.width, v1.height)) });
           const cv = document.createElement('canvas');
           cv.width = Math.ceil(vp.width);
           cv.height = Math.ceil(vp.height);
@@ -1240,7 +1296,7 @@
           cctx.fillStyle = '#FFFFFF';
           cctx.fillRect(0, 0, cv.width, cv.height);
           await pg.render({ canvasContext: cctx, viewport: vp }).promise;
-          const src = cv.toDataURL('image/jpeg', 0.8);
+          const src = v11FitJpeg(cv, v11Budget(total));
           cv.width = cv.height = 0;
           pages.push(v5MakeBgPage(src, v1.width, v1.height));
           await new Promise((r) => setTimeout(r, 0));
@@ -1266,7 +1322,7 @@
         img.onerror = () => { hideStep6WaitOverlay(); showSnackbar('画像を読み込めませんでした。'); };
         img.onload = () => {
           try {
-            const max = 1700;
+            const max = 2600;
             const ratio = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
             const cv = document.createElement('canvas');
             cv.width = Math.round(img.naturalWidth * ratio);
@@ -1275,7 +1331,8 @@
             c.fillStyle = '#FFFFFF';
             c.fillRect(0, 0, cv.width, cv.height);
             c.drawImage(img, 0, 0, cv.width, cv.height);
-            const src = cv.toDataURL('image/jpeg', 0.85);
+            c.imageSmoothingQuality = 'high';
+            const src = v11FitJpeg(cv, v11Budget(1));
             const page = v5MakeBgPage(src, img.naturalWidth, img.naturalHeight);
             const note = v5CreateNoteWithPages(file.name.replace(/\.[^.]+$/, ''), [page]);
             showSnackbar(`「${note.title}」を作成しました`);
@@ -1346,18 +1403,20 @@
           vp.addEventListener('touchend', v5TouchClean, { passive: true });
           vp.addEventListener('touchcancel', v5TouchClean, { passive: true });
         }
-        window.addEventListener('pointerup', (e) => {
+        const v11WinUp = (e) => {
           V5.pointers.delete(e.pointerId);
           if (e.pointerType === 'pen') {
             for (const [id, pt] of V5.pointers) { if (pt.type === 'pen') V5.pointers.delete(id); }
           }
-        }, true);
-        window.addEventListener('pointercancel', (e) => {
-          V5.pointers.delete(e.pointerId);
-          if (e.pointerType === 'pen') {
-            for (const [id, pt] of V5.pointers) { if (pt.type === 'pen') V5.pointers.delete(id); }
+          // ビューポート外で指を離した場合も、ジェスチャーを確実に終了／再基準化
+          if (e.pointerType === 'touch' && V5.g && V5.g.active) {
+            if (v5Touches().length === 0) v5EndGesture(); else v5Rebase();
           }
-        }, true);
+        };
+        window.addEventListener('pointerup', v11WinUp, true);
+        window.addEventListener('pointercancel', v11WinUp, true);
+        ['touchstart', 'touchend', 'touchcancel'].forEach((n) =>
+          window.addEventListener(n, v11ReconcileTouches, { capture: true, passive: true }));
         window.addEventListener('blur', () => {
           V5.pointers.clear();
           if (V5.g && V5.g.active) v5EndGesture();
@@ -2526,13 +2585,13 @@
       img.onload = () => {
         let finalSrc = src;
         try {
-          const maxSide = AppState.systemOptions.exportHighResolutionImage ? 1400 : 960;
+          const maxSide = AppState.systemOptions.exportHighResolutionImage ? 2000 : 1280;
           const ratio = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
           const off = document.createElement('canvas');
           off.width = Math.max(1, Math.round(img.naturalWidth * ratio));
           off.height = Math.max(1, Math.round(img.naturalHeight * ratio));
-          off.getContext('2d').drawImage(img, 0, 0, off.width, off.height);
-          finalSrc = off.toDataURL('image/png');
+          { const oc = off.getContext('2d'); oc.imageSmoothingQuality = 'high'; oc.drawImage(img, 0, 0, off.width, off.height); }
+          finalSrc = /^data:image\/(png|gif|svg)/i.test(src) || /\.(png|gif|svg)(\?|$)/i.test(src) ? off.toDataURL('image/png') : v11FitJpeg(off, Math.min(1200000, v11Budget(1)), 0.92);
         } catch (_) {
           // CORS等で canvas 出力できない場合は元URLのまま保持
           finalSrc = src;
@@ -3248,9 +3307,6 @@
     }
 
     function initV10Features() {
-      // Liquid Glass は重いため無効化（軽量CSSスイッチ／スライダーを使用）
-      V9.lgReady = false;
-
       const origOpen = window.openNoteEditor;
       if (typeof origOpen === 'function') {
         window.openNoteEditor = function (noteId) {
