@@ -3835,6 +3835,490 @@
       }
     }
 
+    /* =========================================================================
+       [v14.0] 本家レイアウト忠実再現（右ドック／4枠ツールバーカスタマイズ／
+               Material You テーマ移設／中央 Liquid Glass アラート）
+       ========================================================================= */
+    const V14_DEFAULT_SLOTS = ['undo', 'redo', 'menu', 'fullscreen'];
+    const V14_SLOTS_DEF = [
+      { id: 'undo',        label: '取り消し',       shortLabel: '取り消し',   icon: 'undo',         selector: '#btn-editor-undo' },
+      { id: 'redo',        label: '取り消しを戻す', shortLabel: 'やり直し',   icon: 'redo',         selector: '#btn-editor-redo' },
+      { id: 'menu',        label: 'メニュー',       shortLabel: 'メニュー',   icon: 'menu',         selector: '[data-v14-slot="menu"]', required: true },
+      { id: 'fullscreen',  label: '全画面表示',     shortLabel: '全画面',     icon: 'open_in_full', selector: '#btn-editor-fullscreen' },
+      { id: 'layers',      label: 'レイヤー',       shortLabel: 'レイヤー',   icon: 'layers',       selector: '#btn-editor-layers' },
+      { id: 'pencil-only', label: 'Pencilのみ描画', shortLabel: 'Pencilのみ', icon: 'stylus_note',  selector: '#btn-editor-pencil-only' },
+      { id: 'search',      label: 'ノート内検索',   shortLabel: '検索',       icon: 'search',       dynamic: true, onClick: () => handleStep6RightMenuAction('note-search') },
+      { id: 'paper',       label: 'ページ設定',     shortLabel: '用紙',       icon: 'description',  dynamic: true, onClick: () => openEditorPaperSettingsModal() },
+    ];
+
+    function v14ShowLiquidGlassAlert(title, message) {
+      const bd = document.getElementById('v14-lg-alert-backdrop');
+      const ttl = document.getElementById('v14-lg-alert-title');
+      const msg = document.getElementById('v14-lg-alert-msg');
+      const ok = document.getElementById('v14-lg-alert-ok');
+      if (!bd) return;
+      if (ttl) ttl.textContent = title || 'お知らせ';
+      if (msg) msg.textContent = message || '';
+      bd.classList.remove('hidden');
+      setTimeout(() => ok?.focus?.(), 20);
+    }
+    window.v14ShowLiquidGlassAlert = v14ShowLiquidGlassAlert;
+
+    function v14GetRightSlots() {
+      const validIds = new Set(V14_SLOTS_DEF.map((s) => s.id));
+      const raw = Array.isArray(AppState.editorUi?.rightToolbarSlots) ? AppState.editorUi.rightToolbarSlots : null;
+      let list = raw ? raw.filter((id, idx) => validIds.has(id) && raw.indexOf(id) === idx).slice(0, 4) : [];
+      if (!list.length) list = [...V14_DEFAULT_SLOTS];
+      if (!list.includes('menu')) {
+        if (list.length >= 4) list[list.length - 1] = 'menu';
+        else list.push('menu');
+      }
+      AppState.editorUi.rightToolbarSlots = list;
+      return list;
+    }
+
+    function v14EnsureDynamicSlotBtn(def) {
+      const group = document.getElementById('v14-right-toolbar-group');
+      if (!group || !def.dynamic) return null;
+      let btn = group.querySelector(`[data-v14-slot="${def.id}"]`);
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'editor-action-btn';
+        btn.dataset.v14Slot = def.id;
+        btn.title = def.label;
+        btn.setAttribute('aria-label', def.label);
+        btn.innerHTML = `<span class="material-symbols-rounded" style="font-size:20px;">${def.icon}</span><span class="editor-tool-label hidden sm:inline">${def.shortLabel}</span>`;
+        btn.addEventListener('click', () => def.onClick?.());
+        group.appendChild(btn);
+      }
+      return btn;
+    }
+
+    function v14ApplyRightToolbarSlots() {
+      const group = document.getElementById('v14-right-toolbar-group');
+      if (!group) return;
+      const slots = v14GetRightSlots();
+      V14_SLOTS_DEF.forEach((def) => {
+        if (def.dynamic && slots.includes(def.id)) v14EnsureDynamicSlotBtn(def);
+      });
+      const sep = group.querySelector(':scope > span');
+      if (sep) sep.style.order = '0';
+      group.querySelectorAll(':scope > [data-v14-slot]').forEach((el) => {
+        const idx = slots.indexOf(el.dataset.v14Slot);
+        if (idx >= 0) {
+          el.classList.remove('v14-slot-hidden');
+          el.style.order = String(idx + 1);
+        } else {
+          el.classList.add('v14-slot-hidden');
+          el.style.order = '99';
+        }
+      });
+    }
+
+    function v14RenderCustomizeSlots() {
+      const box = document.getElementById('v14-cust-slot-list');
+      if (!box) return;
+      const slots = v14GetRightSlots();
+      box.innerHTML = '';
+
+      slots.forEach((slotId, index) => {
+        const def = V14_SLOTS_DEF.find((s) => s.id === slotId);
+        if (!def) return;
+        const row = document.createElement('div');
+        row.className = 'v14-cust-slot-row';
+        row.dataset.slotId = def.id;
+        row.innerHTML = `
+          <div class="v14-cust-slot-card">
+            <div class="v14-cust-slot-ico">
+              <span class="material-symbols-rounded">${def.icon}</span>
+              <small>${def.shortLabel}</small>
+            </div>
+            <div class="v14-cust-slot-name">${def.label}</div>
+          </div>
+          <button type="button" class="v14-cust-handle" title="上下にドラッグして並べ替え" aria-label="${def.label}を並べ替え">
+            <span class="material-symbols-rounded" style="font-size:18px;">drag_handle</span>
+          </button>
+        `;
+
+        const handle = row.querySelector('.v14-cust-handle');
+        handle.addEventListener('pointerdown', (ev) => {
+          ev.preventDefault();
+          handle.setPointerCapture?.(ev.pointerId);
+          row.classList.add('is-dragging');
+          const curSlots = v14GetRightSlots();
+          let curIdx = curSlots.indexOf(def.id);
+
+          const onMove = (mv) => {
+            const rows = [...box.querySelectorAll('.v14-cust-slot-row')];
+            const y = mv.clientY;
+            for (let i = 0; i < rows.length; i++) {
+              if (i === curIdx) continue;
+              const rect = rows[i].getBoundingClientRect();
+              const mid = rect.top + rect.height / 2;
+              if ((i < curIdx && y < mid) || (i > curIdx && y > mid)) {
+                const moved = curSlots.splice(curIdx, 1)[0];
+                curSlots.splice(i, 0, moved);
+                AppState.editorUi.rightToolbarSlots = [...curSlots];
+                if (i < curIdx) box.insertBefore(row, rows[i]);
+                else box.insertBefore(row, rows[i].nextSibling);
+                curIdx = i;
+                v14ApplyRightToolbarSlots();
+                break;
+              }
+            }
+          };
+
+          const onUp = () => {
+            row.classList.remove('is-dragging');
+            handle.removeEventListener('pointermove', onMove);
+            handle.removeEventListener('pointerup', onUp);
+            handle.removeEventListener('pointercancel', onUp);
+            saveState();
+          };
+          handle.addEventListener('pointermove', onMove);
+          handle.addEventListener('pointerup', onUp);
+          handle.addEventListener('pointercancel', onUp);
+        });
+
+        handle.addEventListener('keydown', (ev) => {
+          if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
+          ev.preventDefault();
+          const curSlots = v14GetRightSlots();
+          const curIdx = curSlots.indexOf(def.id);
+          const nextIdx = ev.key === 'ArrowUp' ? curIdx - 1 : curIdx + 1;
+          if (nextIdx < 0 || nextIdx >= curSlots.length) return;
+          const [moved] = curSlots.splice(curIdx, 1);
+          curSlots.splice(nextIdx, 0, moved);
+          AppState.editorUi.rightToolbarSlots = curSlots;
+          saveState();
+          v14ApplyRightToolbarSlots();
+          v14RenderCustomizeSlots();
+          box.querySelectorAll('.v14-cust-handle')[nextIdx]?.focus();
+        });
+
+        box.appendChild(row);
+      });
+    }
+
+    function v14RenderCustomizePicker() {
+      const list = document.getElementById('v14-cust-picker-list');
+      if (!list) return;
+      const slots = v14GetRightSlots();
+      list.innerHTML = '';
+      V14_SLOTS_DEF.forEach((def) => {
+        const selected = slots.includes(def.id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `v14-cust-pick-row${selected ? ' is-selected' : ''}`;
+        btn.dataset.pickSlot = def.id;
+        btn.innerHTML = `
+          <span class="material-symbols-rounded v14-cust-pick-check">${selected ? 'check_circle' : 'radio_button_unchecked'}</span>
+          <span class="material-symbols-rounded" style="font-size:20px;color:#4A4A52;">${def.icon}</span>
+          <span class="flex-1">${def.label}</span>
+          ${def.required ? '<span class="v14-cust-pick-badge">必須</span>' : ''}
+        `;
+        btn.addEventListener('click', () => {
+          const cur = v14GetRightSlots();
+          const has = cur.includes(def.id);
+          if (has) {
+            if (def.required) {
+              v14ShowLiquidGlassAlert('変更できません', '「メニュー」ボタンは常に表示されるため外せません。並べ替えは可能です。');
+              return;
+            }
+            if (cur.length <= 1) return;
+            AppState.editorUi.rightToolbarSlots = cur.filter((x) => x !== def.id);
+          } else {
+            if (cur.length >= 4) {
+              v14ShowLiquidGlassAlert('最大4枠までです', '別のボタンを追加するには、現在選択中の項目を1つタップして外してください。');
+              return;
+            }
+            AppState.editorUi.rightToolbarSlots = [...cur, def.id];
+          }
+          saveState();
+          v14ApplyRightToolbarSlots();
+          v14RenderCustomizePicker();
+          v14RenderCustomizeSlots();
+        });
+        list.appendChild(btn);
+      });
+    }
+
+    function v14OpenToolbarCustomizeModal() {
+      const modal = document.getElementById('v14-toolbar-customize-modal');
+      if (!modal) return;
+      document.getElementById('v14-cust-main')?.classList.remove('hidden');
+      document.getElementById('v14-cust-picker')?.classList.add('hidden');
+      v14RenderCustomizeSlots();
+      modal.classList.remove('hidden');
+    }
+    window.v14OpenToolbarCustomizeModal = v14OpenToolbarCustomizeModal;
+
+    function v14SyncUserBadge() {
+      const badge = document.getElementById('v14-editor-user-badge');
+      const profile = document.getElementById('home-user-profile');
+      if (!badge) return;
+      const name = (profile?.textContent || '').trim() || AppState.userProfile?.name || 'ゲストユーザー';
+      badge.textContent = name;
+    }
+
+    function v14SyncDockFlyout() {
+      const mapOn = !!AppState.systemOptions?.showPositionMap;
+      const zoomOn = !!AppState.editorUi?.showZoomBar;
+      const penOn = !!AppState.systemOptions?.applePencilOnlyDraw;
+      const dock = document.getElementById('v14-right-dock');
+      const collapsed = !!dock?.classList.contains('is-collapsed');
+
+      const mapPill = document.getElementById('v14-fly-map-state');
+      if (mapPill) { mapPill.textContent = mapOn ? 'ON' : 'OFF'; mapPill.classList.toggle('is-on', mapOn); }
+
+      const zoomPill = document.getElementById('v14-fly-zoom-state');
+      if (zoomPill) { zoomPill.textContent = zoomOn ? 'ON' : 'OFF'; zoomPill.classList.toggle('is-on', zoomOn); }
+      document.getElementById('editor-zoom-controls')?.classList.toggle('v14-zoom-hidden', !zoomOn);
+
+      const penPill = document.getElementById('v14-fly-pencil-state');
+      if (penPill) { penPill.textContent = penOn ? 'ON' : 'OFF'; penPill.classList.toggle('is-on', penOn); }
+
+      const zReset = document.getElementById('v14-fly-zreset');
+      if (zReset) zReset.textContent = `${Math.round((AppState.editorUi?.zoom || 1) * 100)}%`;
+
+      const dockLbl = document.getElementById('v14-fly-dock-label');
+      if (dockLbl) dockLbl.textContent = collapsed ? '右ドックを表示' : '右ドックを隠す';
+    }
+
+    function v14ToggleDockFlyout(force) {
+      const fly = document.getElementById('v14-dock-flyout');
+      const toggle = document.getElementById('v14-dock-toggle');
+      if (!fly) return;
+      const show = typeof force === 'boolean' ? force : fly.classList.contains('hidden');
+      if (show) v14SyncDockFlyout();
+      fly.classList.toggle('hidden', !show);
+      toggle?.setAttribute('aria-expanded', show ? 'true' : 'false');
+    }
+
+    function initV14Features() {
+      try {
+        // 1. v14 初回マイグレーション（ミニマップ・ズームバー初期非表示＋4枠初期値）
+        if (!AppState.editorUi) AppState.editorUi = {};
+        if (!AppState.editorUi.v14Migrated) {
+          AppState.systemOptions.showPositionMap = false;
+          AppState.editorUi.showZoomBar = false;
+          AppState.editorUi.rightToolbarSlots = [...V14_DEFAULT_SLOTS];
+          AppState.editorUi.v14Migrated = true;
+          saveState();
+        }
+        v14ApplyRightToolbarSlots();
+        v14SyncUserBadge();
+        v14SyncDockFlyout();
+        if (typeof applySystemOptionsLive === 'function') applySystemOptionsLive();
+
+        // 2. 右メニュー「カスタマイズ」を4枠カスタマイズ画面へルーティング
+        const _v14o_handleRightAction = handleStep6RightMenuAction;
+        handleStep6RightMenuAction = function (action) {
+          if (action === 'customize') {
+            v14OpenToolbarCustomizeModal();
+            return;
+          }
+          return _v14o_handleRightAction.apply(this, arguments);
+        };
+
+        // 3. システムオプション内「外観・テーマ設定（Material You）」から既存テーマモーダルを開く
+        document.getElementById('btn-sysopt-open-theme')?.addEventListener('click', () => {
+          if (typeof openStep6CustomizeModal === 'function') openStep6CustomizeModal();
+        });
+
+        // 4. 新「カスタマイズ」モーダルのイベント
+        const custModal = document.getElementById('v14-toolbar-customize-modal');
+        document.getElementById('v14-cust-close')?.addEventListener('click', () => custModal?.classList.add('hidden'));
+        custModal?.addEventListener('click', (e) => { if (e.target === custModal) custModal.classList.add('hidden'); });
+        document.getElementById('v14-cust-open-picker')?.addEventListener('click', () => {
+          document.getElementById('v14-cust-main')?.classList.add('hidden');
+          document.getElementById('v14-cust-picker')?.classList.remove('hidden');
+          v14RenderCustomizePicker();
+        });
+        document.getElementById('v14-cust-picker-back')?.addEventListener('click', () => {
+          document.getElementById('v14-cust-picker')?.classList.add('hidden');
+          document.getElementById('v14-cust-main')?.classList.remove('hidden');
+          v14RenderCustomizeSlots();
+        });
+        document.getElementById('v14-cust-reset')?.addEventListener('click', () => {
+          AppState.editorUi.rightToolbarSlots = [...V14_DEFAULT_SLOTS];
+          saveState();
+          v14ApplyRightToolbarSlots();
+          v14RenderCustomizeSlots();
+          showSnackbar('ツールバー右端ボタンを初期値に戻しました', { duration: 1800 });
+        });
+
+        // 5. テキストモード「文字判定データのアップデート」を中央 Liquid Glass アラートで表示（capture 相）
+        document.getElementById('btn-v6-update-ocr-dict')?.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          v14ShowLiquidGlassAlert('文字判定データのアップデート', 'ご利用中の文字判定データは最新です。');
+        }, true);
+
+        const lgBackdrop = document.getElementById('v14-lg-alert-backdrop');
+        document.getElementById('v14-lg-alert-ok')?.addEventListener('click', () => lgBackdrop?.classList.add('hidden'));
+        lgBackdrop?.addEventListener('click', (e) => { if (e.target === lgBackdrop) lgBackdrop.classList.add('hidden'); });
+
+        // 6. 右端クラス・参加者フローティングドック
+        const okBtn = document.getElementById('v14-dock-ok');
+        const helpBtn = document.getElementById('v14-dock-help');
+        okBtn?.addEventListener('click', () => {
+          const next = okBtn.getAttribute('aria-pressed') !== 'true';
+          okBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
+          if (next) helpBtn?.setAttribute('aria-pressed', 'false');
+          showSnackbar(next ? '「できました（◎）」サインをオンにしました' : '「できました（◎）」サインを解除しました', { duration: 1600 });
+        });
+        helpBtn?.addEventListener('click', () => {
+          const next = helpBtn.getAttribute('aria-pressed') !== 'true';
+          helpBtn.setAttribute('aria-pressed', next ? 'true' : 'false');
+          if (next) okBtn?.setAttribute('aria-pressed', 'false');
+          showSnackbar(next ? '「質問・ヘルプ（？）」サインをオンにしました' : '「質問・ヘルプ（？）」サインを解除しました', { duration: 1600 });
+        });
+        document.getElementById('v14-dock-everyone')?.addEventListener('click', () => {
+          v14ShowLiquidGlassAlert('みんなのノート一覧', '現在このノートを閲覧している参加者は 1 名（あなた）です。共有ボックスのノートでは他メンバーの画面も確認できます。');
+        });
+        document.getElementById('v14-dock-count')?.addEventListener('click', () => {
+          const name = (document.getElementById('v14-editor-user-badge')?.textContent || 'ゲストユーザー').trim();
+          v14ShowLiquidGlassAlert('参加者（1名）', `${name}（オンライン・編集中）`);
+        });
+        document.getElementById('v14-dock-sync')?.addEventListener('click', () => {
+          const ico = document.querySelector('#v14-dock-sync .material-symbols-rounded');
+          if (ico) {
+            ico.classList.remove('v14-spin-once');
+            void ico.offsetWidth;
+            ico.classList.add('v14-spin-once');
+          }
+          saveState();
+          showSnackbar('ノートを同期しました', { duration: 1500 });
+        });
+
+        const dockEl = document.getElementById('v14-right-dock');
+        const badgeEl = document.getElementById('v14-editor-user-badge');
+        const dockToggle = document.getElementById('v14-dock-toggle');
+        dockToggle?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (dockEl?.classList.contains('is-collapsed')) {
+            dockEl.classList.remove('is-collapsed');
+            badgeEl?.classList.remove('is-dock-collapsed');
+            const ic = dockToggle.querySelector('.material-symbols-rounded');
+            if (ic) ic.textContent = 'chevron_left';
+            v14SyncDockFlyout();
+            return;
+          }
+          v14ToggleDockFlyout();
+        });
+        document.getElementById('v14-fly-close')?.addEventListener('click', () => v14ToggleDockFlyout(false));
+
+        document.getElementById('v14-fly-toggle-map')?.addEventListener('click', () => {
+          AppState.systemOptions.showPositionMap = !AppState.systemOptions.showPositionMap;
+          if (typeof applySystemOptionsLive === 'function') applySystemOptionsLive();
+          saveState();
+          v14SyncDockFlyout();
+        });
+        document.getElementById('v14-fly-toggle-zoom')?.addEventListener('click', () => {
+          AppState.editorUi.showZoomBar = !AppState.editorUi.showZoomBar;
+          saveState();
+          v14SyncDockFlyout();
+        });
+        document.getElementById('v14-fly-zout')?.addEventListener('click', () => {
+          const next = Math.max(0.5, Number(((AppState.editorUi.zoom || 1) - 0.15).toFixed(2)));
+          if (typeof setEditorZoom === 'function') setEditorZoom(next);
+          v14SyncDockFlyout();
+        });
+        document.getElementById('v14-fly-zreset')?.addEventListener('click', () => {
+          if (typeof setEditorZoom === 'function') setEditorZoom(1.0);
+          v14SyncDockFlyout();
+        });
+        document.getElementById('v14-fly-zin')?.addEventListener('click', () => {
+          const next = Math.min(3.0, Number(((AppState.editorUi.zoom || 1) + 0.15).toFixed(2)));
+          if (typeof setEditorZoom === 'function') setEditorZoom(next);
+          v14SyncDockFlyout();
+        });
+        document.getElementById('v14-fly-layers')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          v14ToggleDockFlyout(false);
+          if (typeof v4ToggleLayerPanel === 'function') v4ToggleLayerPanel(true);
+        });
+        document.getElementById('v14-fly-pencil')?.addEventListener('click', () => {
+          if (typeof v5SetPencilOnly === 'function') v5SetPencilOnly(!AppState.systemOptions.applePencilOnlyDraw);
+          v14SyncDockFlyout();
+        });
+        document.getElementById('v14-fly-collapse-dock')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          v14ToggleDockFlyout(false);
+          const nextCollapsed = !dockEl?.classList.contains('is-collapsed');
+          dockEl?.classList.toggle('is-collapsed', nextCollapsed);
+          badgeEl?.classList.toggle('is-dock-collapsed', nextCollapsed);
+          const ic = dockToggle?.querySelector('.material-symbols-rounded');
+          if (ic) ic.textContent = nextCollapsed ? 'chevron_right' : 'chevron_left';
+          v14SyncDockFlyout();
+        });
+
+        // 外側クリック・Esc でトレイ／モーダルを閉じる
+        document.addEventListener('click', (e) => {
+          const fly = document.getElementById('v14-dock-flyout');
+          if (fly && !fly.classList.contains('hidden') && !e.target.closest('#v14-dock-flyout') && !e.target.closest('#v14-dock-toggle')) {
+            v14ToggleDockFlyout(false);
+          }
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key !== 'Escape') return;
+          if (lgBackdrop && !lgBackdrop.classList.contains('hidden')) {
+            lgBackdrop.classList.add('hidden');
+            e.stopImmediatePropagation();
+            return;
+          }
+          if (custModal && !custModal.classList.contains('hidden')) {
+            custModal.classList.add('hidden');
+            e.stopImmediatePropagation();
+            return;
+          }
+          v14ToggleDockFlyout(false);
+        }, true);
+
+        // 7. 既存フックと状態同期（ズーム・システムオプション・ノートオープン・Pencilのみ）
+        if (typeof setEditorZoom === 'function') {
+          const _v14o_setZoom = setEditorZoom;
+          setEditorZoom = function () {
+            const r = _v14o_setZoom.apply(this, arguments);
+            const zReset = document.getElementById('v14-fly-zreset');
+            if (zReset) zReset.textContent = `${Math.round((AppState.editorUi?.zoom || 1) * 100)}%`;
+            return r;
+          };
+        }
+        if (typeof applySystemOptionsLive === 'function') {
+          const _v14o_applySys = applySystemOptionsLive;
+          applySystemOptionsLive = function () {
+            const r = _v14o_applySys.apply(this, arguments);
+            v14SyncDockFlyout();
+            return r;
+          };
+        }
+        if (typeof openStep3NoteEditor === 'function') {
+          const _v14o_openEd = openStep3NoteEditor;
+          openStep3NoteEditor = function () {
+            const r = _v14o_openEd.apply(this, arguments);
+            v14SyncUserBadge();
+            v14ApplyRightToolbarSlots();
+            v14SyncDockFlyout();
+            v14ToggleDockFlyout(false);
+            return r;
+          };
+        }
+        if (typeof v5SetPencilOnly === 'function') {
+          const _v14o_setPen = v5SetPencilOnly;
+          v5SetPencilOnly = function () {
+            const r = _v14o_setPen.apply(this, arguments);
+            v14SyncDockFlyout();
+            return r;
+          };
+        }
+      } catch (err) {
+        console.error('[v14] init failed', err);
+      }
+    }
+
     function initApp() {
       try {
         // 1. localStorage から状態を復元（初回はデフォルトデータを投入）
@@ -3859,6 +4343,7 @@
         if (typeof initV9Features === 'function') initV9Features();   // v9.0
         if (typeof initV10Features === 'function') initV10Features(); // v10.0
         if (typeof initV13Features === 'function') initV13Features(); // v13.0
+        if (typeof initV14Features === 'function') initV14Features(); // v14.0
 
         // 4. Step 1 単体実行時のプレビューパネル表示＆イベント設定
         bindStep1PreviewEvents();

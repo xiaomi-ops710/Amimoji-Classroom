@@ -172,7 +172,7 @@
         commandButtonPosition: 'right',      // コマンドボタン 表示位置: 'left' | 'right'
         showWristGuardButton: false,         // リストガード表示ボタン
         showDetailWindowButton: false,       // ディテールウィンドウ表示ボタン
-        showPositionMap: true,               // ポジションマップ ON/OFF
+        showPositionMap: false,              // ポジションマップ ON/OFF（右ドック＜または設定から表示可能）
         positionMapPosition: 'bottom-right', // ポジションマップ 表示位置: 'bottom-left' | 'bottom-right'
         enableJump: false,                   // ジャンプ
         showProcessingWait: true,            // 処理中のウェイト表示
@@ -919,12 +919,13 @@
         return nodes
           .map((node) => {
             const hasChildren = Array.isArray(node.children) && node.children.length > 0;
+            const showCaret = hasChildren || node.id === 'mybox' || node.id === 'classbox';
             const isExpanded = AppState.expandedFolderIds.includes(node.id);
             const isSelected = AppState.selectedFolderId === node.id;
             const isDisabled = Boolean(node.disabled);
-            const padLeft = 10 + depth * 18;
+            const padLeft = 8 + depth * 22;
 
-            const caretHtml = hasChildren
+            const caretHtml = showCaret
               ? `<button type="button"
                          class="m3-tree-caret ${isExpanded ? 'is-expanded' : ''}"
                          data-toggle-folder="${node.id}"
@@ -933,7 +934,11 @@
                  </button>`
               : `<span class="w-6 flex-shrink-0"></span>`;
 
-            const iconClass = isSelected ? 'material-symbols-outlined filled' : 'material-symbols-outlined';
+            const resolvedIcon =
+              depth > 0
+                ? 'folder'
+                : (node.id === 'mybox' || node.id === 'classbox' ? 'inbox' : (node.icon || 'folder'));
+            const iconClass = (isSelected && node.id === 'mybox') ? 'material-symbols-outlined v14-tray-filled' : 'material-symbols-outlined';
             const childrenHtml = hasChildren && isExpanded
               ? `<div class="space-y-0.5">${buildBranchHtml(node.children, depth + 1)}</div>`
               : '';
@@ -947,7 +952,7 @@
                      tabindex="${isDisabled ? '-1' : '0'}"
                      aria-disabled="${isDisabled ? 'true' : 'false'}">
                   ${caretHtml}
-                  <span class="${iconClass}" style="font-size: 20px; flex-shrink: 0;">${node.icon || 'folder'}</span>
+                  <span class="${iconClass}" style="font-size: 20px; flex-shrink: 0;">${resolvedIcon}</span>
                   <span class="truncate flex-1">${node.name}</span>
                 </div>
                 ${childrenHtml}
@@ -1128,7 +1133,7 @@
           : '';
 
         const cloudIconHtml = note.cloudSynced
-          ? `<span class="material-symbols-outlined flex-shrink-0" style="font-size: 16px; color: #4A90E2;" title="クラウド同期済み">cloud_done</span>`
+          ? `<span class="material-symbols-outlined v14-note-cloud flex-shrink-0" style="font-size: 19px; color: #5BA4DB;" title="クラウド同期済み">cloud_download</span>`
           : '';
 
         const checkboxHtml = isSelecting
@@ -1869,12 +1874,15 @@
         tabEl.setAttribute('aria-selected', isActive ? 'true' : 'false');
         tabEl.title = note.title;
 
+        const isShared = !!(note.isSharedLesson || note.shared || note.folderId === 'sharedbox');
+        const shareIcon = isShared ? 'group' : 'person';
+        const shareTitle = isShared ? '共有中（授業ノート）' : '個人ノート';
         tabEl.innerHTML = `
-          <button type="button" class="editor-tab-close" data-close-tab="${note.id}" title="タブを閉じる" aria-label="タブを閉じる">
-            <span class="material-symbols-outlined" style="font-size: 14px;">close</span>
+          <button type="button" class="editor-tab-close v14-tab-close" data-close-tab="${note.id}" title="タブを閉じる" aria-label="タブを閉じる">
+            <span class="material-symbols-outlined">cancel</span>
           </button>
-          <span class="truncate flex-1 pr-3">${note.title}</span>
-          ${note.isSharedLesson ? '<span class="material-symbols-outlined editor-tab-shared-badge" title="共有授業ノート">groups</span>' : ''}
+          <span class="v14-tab-title">${note.title}</span>
+          <span class="material-symbols-outlined v14-tab-share" title="${shareTitle}">${shareIcon}</span>
         `;
 
         tabEl.addEventListener('click', () => {

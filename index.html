@@ -25,8 +25,9 @@
   <!-- Google Fonts (Noto Sans JP & Material Symbols Outlined) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Jost:wght@300;400&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Jost:wght@300;400&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" /></noscript>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Jost:wght@300;400&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Jost:wght@300;400&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet" /></noscript>
 
 <script type="module" src="https://liquidglass.dev/lib/components.js" crossorigin="anonymous"></script>
   <link rel="preload" href="./style.css" as="style" onload="this.onload=null;this.rel='stylesheet';window.__v13CssReady=true;" />
@@ -102,6 +103,10 @@
       var el = document.getElementById('v7-splash');
       if (!el) return;
       setTimeout(function(){ document.querySelectorAll('link[rel="preload"][as="style"]').forEach(function(l){ l.rel='stylesheet'; }); }, 50);
+      if (document.fonts && document.fonts.load) {
+        document.fonts.load('24px "Material Symbols Outlined"').catch(function(){});
+        document.fonts.load('24px "Material Symbols Rounded"').catch(function(){});
+      }
       setTimeout(function(){ el.classList.add('is-loading'); }, 950);
       window.__v7HideSplash = function(){
         var wait = Math.max(0, 2000 - (performance.now() - t0));
@@ -136,7 +141,7 @@
                   class="m3-icon-btn flex-shrink-0"
                   title="サイドバーを開閉"
                   aria-label="サイドバーを開閉">
-            <span class="material-symbols-outlined">menu_open</span>
+            <span class="material-symbols-outlined">ballot</span>
           </button>
 
           <div class="flex items-center gap-2.5 min-w-0">
@@ -279,7 +284,7 @@
                             type="button"
                             class="m3-segment-btn"
                             title="並び替え">
-                      <span class="material-symbols-outlined">swap_vert</span>
+                      <span class="v14-sort-combo" aria-hidden="true"><span class="material-symbols-outlined">swap_vert</span><span class="material-symbols-outlined">notes</span></span>
                       <span id="label-current-sort" class="hidden sm:inline text-xs">更新新しい順</span>
                     </button>
                     <button id="btn-toggle-search"
@@ -536,41 +541,53 @@
              style="scrollbar-width: none;"
              aria-label="編集モード切替">
           <button type="button" class="editor-tool-btn" data-editor-tool="view" title="見る（ドラッグでページ移動）">
-            <span class="material-symbols-outlined">visibility</span>
+            <span class="v14-ico-wrap v14-ico-view" aria-hidden="true">
+              <span class="material-symbols-rounded v14-view-box">crop_square</span>
+              <span class="material-symbols-rounded v14-view-eye">visibility</span>
+            </span>
             <span class="editor-tool-label">見る</span>
           </button>
           <button type="button" class="editor-tool-btn" data-editor-tool="pointer" title="指す（レーザーポインター）">
-            <span class="material-symbols-outlined">ads_click</span>
+            <span class="v14-ico-wrap v14-ico-pointer" aria-hidden="true">
+              <span class="material-symbols-rounded v14-ptr-stick">stylus</span>
+              <span class="material-symbols-rounded v14-ptr-beam">flare</span>
+            </span>
             <span class="editor-tool-label">指す</span>
           </button>
           <button type="button" class="editor-tool-btn" data-editor-tool="pen" title="書く（手書きペン）">
-            <span class="material-symbols-outlined">draw</span>
+            <span class="material-symbols-rounded v14-ico-pen">border_color</span>
             <span class="editor-tool-label">書く</span>
           </button>
           <button type="button" class="editor-tool-btn" data-editor-tool="eraser" title="消す（消しゴム）">
-            <span class="material-symbols-outlined">ink_eraser</span>
+            <span class="material-symbols-rounded v14-ico-eraser">ink_eraser</span>
             <span class="editor-tool-label">消す</span>
           </button>
           <button type="button" class="editor-tool-btn" data-editor-tool="select" title="選ぶ（範囲選択）">
-            <span class="material-symbols-outlined">select_all</span>
+            <span class="v14-ico-wrap v14-ico-select" aria-hidden="true">
+              <span class="material-symbols-rounded v14-sel-lasso">lasso_select</span>
+              <span class="material-symbols-rounded v14-sel-hand">pan_tool_alt</span>
+            </span>
             <span class="editor-tool-label">選ぶ</span>
           </button>
           <button type="button" class="editor-tool-btn" data-editor-tool="text" title="文字（テキスト入力）">
-            <span class="material-symbols-outlined">title</span>
+            <span class="v14-ico-serif-t" aria-hidden="true">T</span>
             <span class="editor-tool-label">文字</span>
           </button>
           <button type="button" class="editor-tool-btn" data-editor-tool="move" title="動かす（オブジェクト・画面移動）">
-            <span class="material-symbols-outlined">pan_tool</span>
+            <span class="v14-ico-wrap v14-ico-move" aria-hidden="true">
+              <span class="material-symbols-rounded v14-move-box">crop_square</span>
+              <span class="material-symbols-rounded v14-move-hand">pan_tool_alt</span>
+            </span>
             <span class="editor-tool-label">動かす</span>
           </button>
         </nav>
 
-        <!-- 右エリア：取り消し / やり直し / ≡ 右メニュー / 全画面切替 -->
-        <div class="flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
+        <!-- 右エリア：カスタマイズ可能な4枠ツールバー -->
+        <div id="v14-right-toolbar-group" class="flex items-center gap-0.5 sm:gap-1 flex-shrink-0">
           <span class="hidden md:inline-block w-px h-7 mr-1"
                 style="background-color: var(--md-outline-variant);"></span>
 
-          <button id="btn-editor-undo"
+          <button id="btn-editor-undo" data-v14-slot="undo"
                   type="button"
                   class="editor-action-btn"
                   title="取り消し (Ctrl+Z)"
@@ -580,7 +597,7 @@
             <span class="editor-tool-label hidden sm:inline">取り消し</span>
           </button>
 
-          <button id="btn-editor-redo"
+          <button id="btn-editor-redo" data-v14-slot="redo"
                   type="button"
                   class="editor-action-btn"
                   title="やり直し (Ctrl+Y)"
@@ -591,7 +608,7 @@
           </button>
 
           <!-- [v5.0] Apple Pencilのみ描画 クイック切替（[v4.0]レイヤーボタンの直前） -->
-          <button id="btn-editor-pencil-only"
+          <button id="btn-editor-pencil-only" data-v14-slot="pencil-only"
                   type="button"
                   class="editor-action-btn"
                   title="Apple Pencilのみ描画（指は常にパン／ズーム）"
@@ -602,7 +619,7 @@
           </button>
 
           <!-- [v4.0] レイヤーボタン（#btn-editor-redo の直後） -->
-          <button id="btn-editor-layers"
+          <button id="btn-editor-layers" data-v14-slot="layers"
                   type="button"
                   class="editor-action-btn"
                   title="レイヤー"
@@ -613,7 +630,7 @@
           </button>
 
           <!-- ≡ 右メニュー -->
-          <div class="relative">
+          <div class="relative" data-v14-slot="menu">
             <button id="btn-editor-right-menu"
                     type="button"
                     class="m3-icon-btn"
@@ -624,93 +641,69 @@
 
             <!-- Step 6 完全版・右上ハンバーガーメニュー（上部6アイコンバー＋全10項目） -->
             <div id="editor-right-dropdown" class="step6-hamburger-menu hidden" role="menu" aria-label="ノートメニュー">
-              <!-- 上部6アイコンバー -->
+              <!-- 上部6アイコンバー（ページ設定 / 見開き・送り方向 / 検索 / 文字認識 / 音声録音 / 全画面表示） -->
               <div class="step6-menu-top-icons">
-                <button type="button" class="step6-menu-top-icon-btn" data-right-action="fit-height" title="縦幅に合わせる" aria-label="縦幅に合わせる">
-                  <span class="material-symbols-outlined" style="font-size: 21px;">fit_page_height</span>
+                <button type="button" class="step6-menu-top-icon-btn" data-right-action="paper-settings" title="ページ設定・用紙設定" aria-label="ページ設定">
+                  <span class="material-symbols-rounded" style="font-size: 22px;">description</span>
                 </button>
-                <button type="button" class="step6-menu-top-icon-btn" data-right-action="fit-width" title="横幅に合わせる" aria-label="横幅に合わせる">
-                  <span class="material-symbols-outlined" style="font-size: 21px;">fit_page_width</span>
+                <button type="button" class="step6-menu-top-icon-btn" data-right-action="fit-width" title="見開き／ページ送り・横幅に合わせる" aria-label="見開き・ページ送り方向">
+                  <span class="material-symbols-rounded" style="font-size: 22px;">auto_stories</span>
                 </button>
-                <button type="button" class="step6-menu-top-icon-btn" data-right-action="note-search" title="ノート内テキスト検索" aria-label="ノート内テキスト検索">
-                  <span class="material-symbols-outlined" style="font-size: 21px;">search</span>
+                <button type="button" class="step6-menu-top-icon-btn" data-right-action="note-search" title="ノート内テキスト検索" aria-label="検索">
+                  <span class="material-symbols-rounded" style="font-size: 22px;">search</span>
                 </button>
-                <button type="button" class="step6-menu-top-icon-btn" data-right-action="ocr-translate" title="文字認識・翻訳パネル" aria-label="文字認識・翻訳パネル">
-                  <span class="material-symbols-outlined" style="font-size: 21px;">translate</span>
+                <button type="button" class="step6-menu-top-icon-btn" data-right-action="ocr-translate" title="文字認識（A変換）" aria-label="文字認識">
+                  <span class="material-symbols-rounded" style="font-size: 22px;">translate</span>
                 </button>
                 <button type="button" class="step6-menu-top-icon-btn" data-right-action="record-audio" title="音声録音" aria-label="音声録音">
-                  <span class="material-symbols-outlined" style="font-size: 21px;">mic</span>
+                  <span class="material-symbols-rounded" style="font-size: 22px;">mic</span>
                 </button>
-                <button type="button" class="step6-menu-top-icon-btn" data-right-action="fullscreen" title="全画面切替" aria-label="全画面切替">
-                  <span class="material-symbols-outlined" style="font-size: 21px;">open_in_full</span>
+                <button type="button" class="step6-menu-top-icon-btn" data-right-action="fullscreen" title="全画面表示" aria-label="全画面表示">
+                  <span class="material-symbols-rounded" style="font-size: 22px;">open_in_full</span>
                 </button>
               </div>
 
-              <!-- メニュー項目一覧 -->
-              <button type="button" class="step6-menu-list-item" data-right-action="submit-note">
-                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">assignment_turned_in</span>
-                <span id="right-menu-submit-label" class="flex-1">ノートを提出する</span>
-              </button>
-
-              <button type="button" class="step6-menu-list-item" data-right-action="distribute-note">
-                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">groups</span>
-                <span class="flex-1">ノートを配布する</span>
-              </button>
-
+              <!-- メニュー項目一覧（本家準拠7項目） -->
               <button type="button" class="step6-menu-list-item" data-right-action="note-settings">
-                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">menu_book</span>
+                <span class="material-symbols-rounded" style="font-size: 22px; color: var(--md-on-surface-variant);">menu_book</span>
                 <span class="flex-1">ノートの設定</span>
               </button>
 
-              <button type="button" class="step6-menu-list-item" data-right-action="paper-settings">
-                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">description</span>
-                <span class="flex-1">用紙の設定</span>
-                <span class="material-symbols-outlined" style="font-size: 18px; color: var(--md-on-surface-variant);">chevron_right</span>
-              </button>
-
               <button type="button" class="step6-menu-list-item" data-right-action="send-export">
-                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">ios_share</span>
+                <span class="material-symbols-rounded" style="font-size: 22px; color: var(--md-on-surface-variant);">ios_share</span>
                 <span class="flex-1">送る</span>
-                <span class="material-symbols-outlined" style="font-size: 18px; color: var(--md-on-surface-variant);">chevron_right</span>
+                <span class="material-symbols-rounded" style="font-size: 18px; color: var(--md-on-surface-variant);">chevron_right</span>
               </button>
 
               <button type="button" class="step6-menu-list-item" data-right-action="share-note">
-                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">cloud_upload</span>
+                <span class="material-symbols-rounded" style="font-size: 22px; color: var(--md-on-surface-variant);">cloud_upload</span>
                 <span class="flex-1">共有</span>
               </button>
 
               <button type="button" class="step6-menu-list-item" data-right-action="system-options">
-                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">settings</span>
+                <span class="material-symbols-rounded" style="font-size: 22px; color: var(--md-on-surface-variant);">settings</span>
                 <span class="flex-1">システムオプション</span>
               </button>
 
               <button type="button" class="step6-menu-list-item" data-right-action="customize">
-                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">build</span>
+                <span class="material-symbols-rounded" style="font-size: 22px; color: var(--md-on-surface-variant);">build</span>
                 <span class="flex-1">カスタマイズ</span>
               </button>
 
               <button type="button" class="step6-menu-list-item" data-right-action="logout">
-                <span class="material-symbols-outlined" style="font-size: 21px; color: var(--md-on-surface-variant);">logout</span>
+                <span class="material-symbols-rounded" style="font-size: 22px; color: var(--md-on-surface-variant);">logout</span>
                 <span class="flex-1">ログアウト</span>
               </button>
 
               <button type="button" class="step6-menu-list-item" data-right-action="about-app">
-                <span class="w-6 h-6 rounded-md inline-flex items-center justify-center flex-shrink-0"
-                      style="background: linear-gradient(145deg, #C62828, #9E1B20);">
-                  <svg viewBox="0 0 36 36" class="w-4 h-4" fill="none" aria-hidden="true">
-              <path d="M8.5 26.5C11.5 20 14.8 12.5 17.5 8.2C18.1 7.4 19 7.4 19.5 8.3C21.5 13 23.4 20 25.1 25.8C25.8 27.5 27.3 27.5 28.8 25.5"
-                    stroke="#FFFFFF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
-              <path d="M7.5 20C13.2 17.8 20.4 16.4 28 16" stroke="#FFDAD8" stroke-width="1.9" stroke-linecap="round" />
-              <path d="M24.8 7.5L28.5 9.2L26.8 12.7" stroke="#FFDAD8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-                </span>
+                <img src="./icon-192.png" alt="" class="w-6 h-6 rounded-md flex-shrink-0" style="display:block;" draggable="false" />
                 <span class="flex-1">AmiMoji ClassRoom について</span>
-                <span class="material-symbols-outlined" style="font-size: 18px; color: var(--md-on-surface-variant);">chevron_right</span>
+                <span class="material-symbols-rounded" style="font-size: 18px; color: var(--md-on-surface-variant);">chevron_right</span>
               </button>
             </div>
           </div>
 
-          <button id="btn-editor-fullscreen"
+          <button id="btn-editor-fullscreen" data-v14-slot="fullscreen"
                   type="button"
                   class="m3-icon-btn"
                   title="全画面表示切替"
@@ -749,6 +742,75 @@
                 <div id="step6-detail-focus-box" title="ドラッグして2倍拡大範囲を移動"></div>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- [v14.0] 編集画面右上ユーザー名バッジ＆右端クラス・参加者フローティングドック（IMG_5649 準拠） -->
+        <div id="v14-editor-user-badge" title="現在のユーザー">ゲストユーザー</div>
+        <aside id="v14-right-dock" aria-label="クラス・参加者ドック">
+          <div class="v14-dock-top">
+            <button type="button" id="v14-dock-ok" class="v14-dock-box-btn v14-dock-ok" title="わかった／完了サイン" aria-pressed="false">
+              <span class="v14-double-circle" aria-hidden="true"></span>
+            </button>
+            <button type="button" id="v14-dock-help" class="v14-dock-box-btn v14-dock-help" title="質問・ヘルプサイン" aria-pressed="false">
+              <span class="material-symbols-rounded">question_mark</span>
+            </button>
+            <button type="button" id="v14-dock-everyone" class="v14-dock-plain-btn" title="みんなの画面一覧">
+              <span class="v14-dock-grid-ico" aria-hidden="true">
+                <span class="material-symbols-rounded">grid_view</span>
+              </span>
+              <span class="v14-dock-mini-label">みんな</span>
+            </button>
+            <button type="button" id="v14-dock-count" class="v14-dock-plain-btn" title="参加人数">
+              <span class="material-symbols-rounded" style="font-size: 21px;">person</span>
+              <span id="v14-dock-count-num" class="v14-dock-mini-label">1</span>
+            </button>
+          </div>
+          <div class="v14-dock-bottom">
+            <button type="button" id="v14-dock-sync" class="v14-dock-plain-btn" title="ノートを同期">
+              <span class="material-symbols-rounded" style="font-size: 21px; color: #AEAEB4;">sync</span>
+            </button>
+            <button type="button" id="v14-dock-toggle" class="v14-dock-collapse-tab" title="表示補助・ミニマップ／ズーム／レイヤー" aria-expanded="false">
+              <span class="material-symbols-rounded">chevron_left</span>
+            </button>
+          </div>
+        </aside>
+        <!-- ドック格納タブ「＜」から開閉できるミニマップ・ズーム・補助ツールトレイ -->
+        <div id="v14-dock-flyout" class="hidden" role="dialog" aria-label="表示補助ツール">
+          <div class="v14-fly-head">
+            <span>表示ツール</span>
+            <button type="button" id="v14-fly-close" aria-label="閉じる"><span class="material-symbols-rounded" style="font-size:18px;">close</span></button>
+          </div>
+          <div class="v14-fly-body">
+            <button type="button" class="v14-fly-row" id="v14-fly-toggle-map">
+              <span class="material-symbols-rounded">map</span>
+              <span class="flex-1 text-left">ポジションマップ</span>
+              <span id="v14-fly-map-state" class="v14-fly-pill">OFF</span>
+            </button>
+            <button type="button" class="v14-fly-row" id="v14-fly-toggle-zoom">
+              <span class="material-symbols-rounded">zoom_in</span>
+              <span class="flex-1 text-left">ズームバー</span>
+              <span id="v14-fly-zoom-state" class="v14-fly-pill">OFF</span>
+            </button>
+            <div class="v14-fly-zoom-inline">
+              <button type="button" id="v14-fly-zout" aria-label="縮小">−</button>
+              <button type="button" id="v14-fly-zreset">100%</button>
+              <button type="button" id="v14-fly-zin" aria-label="拡大">＋</button>
+            </div>
+            <button type="button" class="v14-fly-row" id="v14-fly-layers">
+              <span class="material-symbols-rounded">layers</span>
+              <span class="flex-1 text-left">レイヤーパネル</span>
+              <span class="material-symbols-rounded" style="font-size:17px;color:#AEAEB4;">chevron_right</span>
+            </button>
+            <button type="button" class="v14-fly-row" id="v14-fly-pencil">
+              <span class="material-symbols-rounded">stylus_note</span>
+              <span class="flex-1 text-left">Pencilのみで描画</span>
+              <span id="v14-fly-pencil-state" class="v14-fly-pill">OFF</span>
+            </button>
+            <button type="button" class="v14-fly-row" id="v14-fly-collapse-dock">
+              <span class="material-symbols-rounded">right_panel_close</span>
+              <span class="flex-1 text-left" id="v14-fly-dock-label">右ドックを隠す</span>
+            </button>
           </div>
         </div>
 
@@ -1412,6 +1474,12 @@
           <!-- [v6.0] システムオプション下部リンク群（テキストモード / 動画 / mazec） -->
           <div class="space-y-2 pb-6">
             <div class="step6-opt-group">
+              <button type="button" id="btn-sysopt-open-theme" class="step6-opt-row w-full bg-transparent border-0 cursor-pointer text-left">
+                <span class="text-sm">外観・テーマ設定（Material You）</span>
+                <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-on-surface-variant);">chevron_right</span>
+              </button>
+            </div>
+            <div class="step6-opt-group">
               <button type="button" id="btn-sysopt-open-textmode" class="step6-opt-row w-full bg-transparent border-0 cursor-pointer text-left">
                 <span class="text-sm">テキストモードの設定</span>
                 <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-on-surface-variant);">chevron_right</span>
@@ -1498,34 +1566,42 @@
           </div>
         </div>
 
-        <!-- [v6.0] #sysopt-participation-subview の直後：テキストモード／動画／mazec サブビュー -->
-        <div id="v6-sysopt-textmode-subview" class="hidden flex-1 overflow-y-auto p-4 space-y-4">
-          <button type="button" class="v6-sysopt-back inline-flex items-center gap-1 text-sm font-semibold px-2 py-1 rounded-lg bg-transparent border-0 cursor-pointer" style="color: #C62828;">
-            <span class="material-symbols-outlined" style="font-size: 20px;">arrow_back</span>システムオプションに戻る
+        <!-- [v6.0 / v14.0] テキストモードの設定サブビュー（IMG_5656 準拠） -->
+        <div id="v6-sysopt-textmode-subview" class="hidden flex-1 overflow-y-auto p-3.5 space-y-4">
+          <button type="button" class="v6-sysopt-back inline-flex items-center gap-1 text-xs font-semibold px-1 py-0.5 rounded bg-transparent border-0 cursor-pointer" style="color: #D9383A;">
+            <span class="material-symbols-rounded" style="font-size: 18px;">chevron_left</span>システムオプションに戻る
           </button>
           <div class="step6-opt-group">
-            <div class="step6-opt-row"><span class="text-sm">書式</span><span class="text-xs" style="color: var(--md-on-surface-variant);">標準（UDデジタル教科書体）</span></div>
+            <div class="step6-opt-row">
+              <span class="text-sm">書式</span>
+              <span class="inline-flex items-center gap-1 text-xs" style="color: #8E8E93;">標準 <span class="material-symbols-rounded" style="font-size: 18px;">chevron_right</span></span>
+            </div>
             <div class="step6-opt-row"><span class="text-sm">スペルチェック</span><label class="m3-switch"><input type="checkbox" id="opt-tm-spellCheck" /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
             <div class="step6-opt-row"><span class="text-sm">テキストユニットの影</span><label class="m3-switch"><input type="checkbox" id="opt-tm-textShadow" /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
           </div>
           <div class="space-y-1.5">
-            <div class="px-2 text-xs font-bold" style="color: var(--md-on-surface-variant);">後から変換の設定</div>
+            <div class="px-1 text-xs font-medium" style="color: #55555A;">後から変換の設定</div>
             <div class="step6-opt-group">
-              <div class="step6-opt-row"><span class="text-sm">テキスト部分の自動判定</span><label class="m3-switch"><input type="checkbox" id="opt-tm-autoDetect" /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
-              <div class="step6-opt-row">
-                <span class="text-sm">判定レベル</span>
-                <div class="m3-segment" id="opt-tm-level" style="height: 30px;">
-                  <button type="button" class="m3-segment-btn" data-val="strong">強</button>
-                  <button type="button" class="m3-segment-btn" data-val="medium">中</button>
-                  <button type="button" class="m3-segment-btn" data-val="weak">弱</button>
+              <div class="step6-opt-row" style="border-bottom: none !important;"><span class="text-sm">テキスト部分の自動判定</span><label class="m3-switch"><input type="checkbox" id="opt-tm-autoDetect" /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
+              <div class="v14-tm-level-subrow">
+                <div class="v14-tm-level-box">
+                  <span class="v14-tm-level-caption">判定レベル</span>
+                  <div class="m3-segment v14-tm-segment" id="opt-tm-level">
+                    <button type="button" class="m3-segment-btn" data-val="strong">強</button>
+                    <button type="button" class="m3-segment-btn" data-val="medium">中</button>
+                    <button type="button" class="m3-segment-btn" data-val="weak">弱</button>
+                  </div>
                 </div>
               </div>
-              <div class="step6-opt-row"><span class="text-sm">言語の選択</span><span class="text-xs" style="color: var(--md-on-surface-variant);">日本語 / English</span></div>
+              <div class="step6-opt-row">
+                <span class="text-sm">言語の選択</span>
+                <span class="inline-flex items-center gap-1 text-xs" style="color: #8E8E93;">日本語 / English <span class="material-symbols-rounded" style="font-size: 18px;">chevron_right</span></span>
+              </div>
               <div class="step6-opt-row"><span class="text-sm">1行ずつに分割</span><label class="m3-switch"><input type="checkbox" id="opt-tm-splitLines" /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
             </div>
           </div>
           <div class="pt-1 flex justify-center">
-            <button type="button" id="btn-v6-update-ocr-dict" class="m3-btn m3-btn-outlined w-full" style="height: 40px; background: var(--md-surface-container-lowest);">文字判定データのアップデート</button>
+            <button type="button" id="btn-v6-update-ocr-dict" class="v14-rect-btn">文字判定データのアップデート</button>
           </div>
         </div>
 
@@ -2255,5 +2331,46 @@
     </div>
   </div>
   <div id="v10-toast" role="status">接続しました。</div>
+
+  <!-- [v14.0] 本家準拠「カスタマイズ」モーダル（ツールバー右端4枠の並べ替え・変更）（IMG_5652 準拠） -->
+  <div id="v14-toolbar-customize-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="v14-cust-title">
+    <div class="v14-cust-panel">
+      <div class="v14-cust-head">
+        <span class="w-12"></span>
+        <h2 id="v14-cust-title">カスタマイズ</h2>
+        <button type="button" id="v14-cust-close">閉じる</button>
+      </div>
+      <div id="v14-cust-main" class="v14-cust-body">
+        <div id="v14-cust-slot-list" class="v14-cust-slot-box" aria-label="ツールバー右端ボタンの順序"></div>
+        <div class="v14-cust-actions">
+          <button type="button" id="v14-cust-open-picker" class="v14-cust-action-row">
+            <span>変更</span>
+            <span class="material-symbols-rounded" style="font-size: 20px; color: #AEAEB4;">chevron_right</span>
+          </button>
+          <button type="button" id="v14-cust-reset" class="v14-cust-action-row">
+            <span>初期値に戻す</span>
+          </button>
+        </div>
+      </div>
+      <div id="v14-cust-picker" class="v14-cust-body hidden">
+        <button type="button" id="v14-cust-picker-back" class="inline-flex items-center gap-1 text-xs font-semibold bg-transparent border-0 cursor-pointer mb-2" style="color: #D9383A;">
+          <span class="material-symbols-rounded" style="font-size: 18px;">chevron_left</span>一覧に戻る
+        </button>
+        <div class="text-xs mb-2" style="color: #66666C;">ツールバー右端に表示する4つのボタンを選択してください</div>
+        <div id="v14-cust-picker-list" class="v14-cust-actions"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- [v14.0] 中央 Liquid Glass アラートダイアログ（IMG_5656 準拠） -->
+  <div id="v14-lg-alert-backdrop" class="hidden" role="alertdialog" aria-modal="true" aria-labelledby="v14-lg-alert-title" aria-describedby="v14-lg-alert-msg">
+    <div class="v14-lg-alert-card">
+      <h3 id="v14-lg-alert-title">お知らせ</h3>
+      <p id="v14-lg-alert-msg"></p>
+      <div class="v14-lg-alert-actions">
+        <button type="button" id="v14-lg-alert-ok" class="v14-lg-rect-btn">OK</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
