@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amimoji-classroom-v14.0.0';
+const CACHE_NAME = 'amimoji-classroom-v15.0.0';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -33,6 +33,16 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+
+  // Firebase Auth リダイレクトハンドラ・Firestore・Google認証APIはキャッシュしない
+  if (
+    url.pathname.startsWith('/__/') ||
+    /(?:firestore|identitytoolkit|securetoken|firebaseinstallations|accounts|apis|www)\.google(?:apis)?\.com$/i.test(url.hostname) ||
+    url.hostname.endsWith('.firebaseapp.com') && url.pathname.startsWith('/__/')
+  ) {
+    return;
+  }
+
   if (url.origin === self.location.origin) {
     // キャッシュ優先＋バックグラウンド更新（PWA起動時のスプラッシュ即時表示のため）
     event.respondWith(
@@ -49,7 +59,7 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
-  // 外部CDN（Tailwind / Google Fonts / Liquid Glass）もキャッシュ優先＋裏更新でPWA起動を最短化
+  // 外部CDN（Tailwind / Google Fonts / Liquid Glass / Firebase SDK）もキャッシュ優先＋裏更新
   event.respondWith(
     caches.match(req).then((cached) => {
       const net = fetch(req).then((res) => {

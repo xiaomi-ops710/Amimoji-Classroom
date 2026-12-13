@@ -4319,6 +4319,889 @@
       }
     }
 
+    /* =========================================================================
+       [v15.0] Firebase Authentication（Googleログイン / PWA永続ログイン）＆
+               Cloud Firestore 無料枠（Spark）対応データ同期・初回ログイン画面
+       ========================================================================= */
+    const V15_FIREBASE_CONFIG = {
+      apiKey: 'AIzaSyDPOnGbAo0cWm1jbLPOmZPt13vIfIWtMwk',
+      authDomain: 'amimoji-classroom.firebaseapp.com',
+      projectId: 'amimoji-classroom',
+      storageBucket: 'amimoji-classroom.firebasestorage.app',
+      messagingSenderId: '250760094368',
+      appId: '1:250760094368:web:22f7d8cec15ca552111fc5',
+    };
+    const V15_AUTH_CHOICE_KEY = 'amimoji_v15_auth_choice';
+    const V15_CACHED_USER_KEY = 'amimoji_v15_cached_user';
+    const V15_GOOGLE_SVG_SM = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/><path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"/><path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>';
+
+    const V15 = {
+      sdkPromise: null,
+      app: null,
+      auth: null,
+      db: null,
+      authMod: null,
+      fsMod: null,
+      user: null,
+      signingIn: false,
+      syncing: false,
+      applyingRemote: false,
+      pushTimer: 0,
+      unsubNotes: null,
+      workspaceHash: '',
+      noteMetaHashes: new Map(),
+      pageHashes: new Map(),
+      pendingDeletedIds: new Set(),
+      lastSyncAt: 0,
+      syncCancelRequested: false,
+    };
+
+    function v15FastHash(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(36) + ':' + str.length;
+    }
+
+    function v15SafeJsonClone(obj) {
+      return JSON.parse(JSON.stringify(obj, (_, v) => (v === undefined ? null : v)));
+    }
+
+    function v15SetLoginStatus(msg) {
+      const el = document.getElementById('v15-login-status');
+      if (!el) return;
+      if (!msg) {
+        el.textContent = '';
+        el.classList.add('hidden');
+      } else {
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+    }
+
+    function v15ShowLoginScreen() {
+      const el = document.getElementById('v15-login-screen');
+      if (el) el.classList.remove('hidden');
+      v15SetLoginStatus('');
+    }
+
+    function v15HideLoginScreen() {
+      const el = document.getElementById('v15-login-screen');
+      if (el) el.classList.add('hidden');
+      v15SetLoginStatus('');
+    }
+
+    function v15UpdateUserProfileUI(userObj) {
+      if (!AppState.user) AppState.user = { studentCode: '', displayName: 'ゲストユーザー', romajiName: '', className: 'マイクラス' };
+      if (userObj) {
+        AppState.user.studentCode = '';
+        AppState.user.romajiName = '';
+        AppState.user.displayName = userObj.displayName || userObj.email || 'Googleユーザー';
+        AppState.user.email = userObj.email || '';
+        AppState.user.photoURL = userObj.photoURL || '';
+        AppState.user.uid = userObj.uid || '';
+      } else {
+        AppState.user.studentCode = '';
+        AppState.user.romajiName = '';
+        AppState.user.displayName = 'ゲストユーザー';
+        AppState.user.email = '';
+        AppState.user.photoURL = '';
+        AppState.user.uid = '';
+      }
+      const profileEl = document.getElementById('home-user-profile');
+      if (profileEl) profileEl.textContent = AppState.user.displayName;
+      const badgeEl = document.getElementById('v14-editor-user-badge');
+      if (badgeEl) badgeEl.textContent = AppState.user.displayName;
+      v15RenderBrandAuthMenu();
+    }
+
+    function v15RenderBrandAuthMenu() {
+      const area = document.getElementById('v15-brand-auth-area');
+      const logoutLbl = document.getElementById('v15-brand-logout-label');
+      if (!area) return;
+
+      const u = V15.user;
+      if (u) {
+        const safeName = (u.displayName || u.email || 'Googleユーザー').replace(/[<>&"]/g, '');
+        const safeEmail = (u.email || '').replace(/[<>&"]/g, '');
+        const avatarHtml = u.photoURL
+          ? `<img src="${u.photoURL.replace(/"/g, '')}" alt="" class="v15-brand-avatar" referrerpolicy="no-referrer" />`
+          : `<span class="v15-brand-avatar"><span class="material-symbols-rounded" style="font-size:20px;">person</span></span>`;
+        const syncText = V15.syncing ? 'クラウド同期中…' : (V15.lastSyncAt ? 'クラウド同期 ON' : 'Google ログイン済み');
+        area.innerHTML = `
+          <div class="v15-brand-user-card">
+            ${avatarHtml}
+            <div class="v15-brand-user-meta">
+              <div class="v15-brand-user-name">${safeName}</div>
+              ${safeEmail ? `<div class="v15-brand-user-sub">${safeEmail}</div>` : ''}
+              <div class="v15-brand-sync-pill"><span class="material-symbols-rounded" style="font-size:13px;">cloud_done</span>${syncText}</div>
+            </div>
+          </div>
+          <button type="button" class="v15-brand-google-btn" data-v15-brand="sync-now">
+            <span class="material-symbols-rounded" style="font-size:17px;color:#1A73E8;">sync</span>
+            <span>今すぐクラウド同期</span>
+          </button>
+        `;
+        if (logoutLbl) logoutLbl.textContent = 'ログアウト';
+      } else {
+        area.innerHTML = `
+          <div class="v15-brand-user-card">
+            <span class="v15-brand-avatar"><span class="material-symbols-rounded" style="font-size:20px;">person</span></span>
+            <div class="v15-brand-user-meta">
+              <div class="v15-brand-user-name">ゲストユーザー</div>
+              <div class="v15-brand-sync-pill is-guest">ローカル保存のみ</div>
+            </div>
+          </div>
+          <button type="button" class="v15-brand-google-btn" data-v15-brand="google-login">
+            ${V15_GOOGLE_SVG_SM}
+            <span>Google でログイン</span>
+          </button>
+        `;
+        if (logoutLbl) logoutLbl.textContent = 'ログイン画面を開く';
+      }
+    }
+
+    async function v15LoadFirebaseSdk() {
+      if (V15.sdkPromise) return V15.sdkPromise;
+      V15.sdkPromise = (async () => {
+        const base = 'https://www.gstatic.com/firebasejs/13.5.0';
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import(`${base}/firebase-app.js`),
+          import(`${base}/firebase-auth.js`),
+          import(`${base}/firebase-firestore.js`),
+        ]);
+        const app = appMod.getApps().length ? appMod.getApps()[0] : appMod.initializeApp(V15_FIREBASE_CONFIG);
+        const auth = authMod.getAuth(app);
+        try {
+          await authMod.setPersistence(auth, authMod.browserLocalPersistence);
+        } catch (_) {}
+        const db = fsMod.getFirestore(app);
+        V15.app = app;
+        V15.auth = auth;
+        V15.db = db;
+        V15.authMod = authMod;
+        V15.fsMod = fsMod;
+        return V15;
+      })().catch((err) => {
+        V15.sdkPromise = null;
+        throw err;
+      });
+      return V15.sdkPromise;
+    }
+
+    async function v15CompressImageDataUrl(src, maxDim, quality) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            const scale = Math.min(1, maxDim / Math.max(w, h, 1));
+            w = Math.max(1, Math.round(w * scale));
+            h = Math.max(1, Math.round(h * scale));
+            const cv = document.createElement('canvas');
+            cv.width = w;
+            cv.height = h;
+            const ctx = cv.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(cv.toDataURL('image/jpeg', quality));
+          } catch (_) {
+            resolve(src);
+          }
+        };
+        img.onerror = () => resolve(src);
+        img.src = src;
+      });
+    }
+
+    async function v15PrepareCloudPagePayload(page) {
+      const payload = v15SafeJsonClone({
+        id: page.id,
+        paper: page.paper || { template: 'plain', color: '#FFFFFF', orientation: 'portrait' },
+        layers: page.layers || null,
+        strokes: page.strokes || [],
+        texts: page.texts || [],
+        audios: page.audios || [],
+        images: page.images || [],
+        updatedMs: Date.now(),
+      });
+      let jsonLen = new Blob([JSON.stringify(payload)]).size;
+      if (jsonLen > 820000 && Array.isArray(payload.images) && payload.images.length) {
+        for (const im of payload.images) {
+          if (typeof im.src === 'string' && im.src.startsWith('data:image/')) {
+            im.src = await v15CompressImageDataUrl(im.src, 1400, 0.76);
+          }
+        }
+        jsonLen = new Blob([JSON.stringify(payload)]).size;
+      }
+      if (jsonLen > 880000 && Array.isArray(payload.images) && payload.images.length) {
+        for (const im of payload.images) {
+          if (typeof im.src === 'string' && im.src.startsWith('data:image/')) {
+            im.src = await v15CompressImageDataUrl(im.src, 1024, 0.62);
+          }
+        }
+        jsonLen = new Blob([JSON.stringify(payload)]).size;
+      }
+      if (jsonLen > 980000) {
+        throw new Error('PAGE_TOO_LARGE');
+      }
+      return payload;
+    }
+
+    function v15BuildWorkspacePayload() {
+      return v15SafeJsonClone({
+        theme: AppState.theme || 'crimson',
+        mode: AppState.mode || 'light',
+        folders: AppState.folders || [],
+        expandedFolderIds: AppState.expandedFolderIds || ['mybox'],
+        selectedFolderId: AppState.selectedFolderId || 'mybox',
+        viewMode: AppState.viewMode || 'grid',
+        sortBy: AppState.sortBy || 'updated_desc',
+        systemOptions: AppState.systemOptions || {},
+        penPresets: AppState.penPresets || [],
+        rightToolbarSlots: AppState.editorUi?.rightToolbarSlots || V14_DEFAULT_SLOTS,
+        updatedMs: AppState._workspaceUpdatedMs || Date.now(),
+      });
+    }
+
+    function v15BuildNoteMetaPayload(note) {
+      return v15SafeJsonClone({
+        id: note.id,
+        folderId: note.folderId || 'mybox',
+        title: note.title || '無題のノート',
+        updatedAt: note.updatedAt || '',
+        dateKey: note.dateKey || '',
+        updatedMs: note.updatedMs || Date.now(),
+        shared: !!note.shared,
+        isSharedLesson: !!note.isSharedLesson,
+        submitted: !!note.submitted,
+        pageOrder: (note.pages || []).map((p) => p.id),
+        deleted: false,
+      });
+    }
+
+    function v15PageHashKey(noteId, pageId) {
+      return `${noteId}::${pageId}`;
+    }
+
+    function v15ComputePageDigest(page) {
+      return v15FastHash(JSON.stringify({
+        paper: page.paper,
+        layers: page.layers,
+        strokes: page.strokes,
+        texts: page.texts,
+        audios: page.audios,
+        images: (page.images || []).map((im) => ({ ...im, src: im.src ? `${im.src.length}:${im.src.slice(0, 40)}:${im.src.slice(-24)}` : '' })),
+      }));
+    }
+
+    async function v15PushDirty(silent = true) {
+      if (!V15.user || !V15.db || !V15.fsMod || V15.applyingRemote) return false;
+      if (!navigator.onLine) return false;
+      const uid = V15.user.uid;
+      const { doc, setDoc } = V15.fsMod;
+      let writes = 0;
+
+      // 1. Workspace settings
+      const ws = v15BuildWorkspacePayload();
+      const wsDigest = v15FastHash(JSON.stringify({ ...ws, updatedMs: 0 }));
+      if (wsDigest !== V15.workspaceHash) {
+        await setDoc(doc(V15.db, 'users', uid, 'meta', 'workspace'), ws, { merge: true });
+        V15.workspaceHash = wsDigest;
+        writes++;
+      }
+
+      // 2. Deleted notes
+      if (V15.pendingDeletedIds.size > 0) {
+        for (const delId of [...V15.pendingDeletedIds]) {
+          if ((AppState.notes || []).some((n) => n.id === delId)) {
+            V15.pendingDeletedIds.delete(delId);
+            continue;
+          }
+          await setDoc(doc(V15.db, 'users', uid, 'notes', delId), {
+            id: delId,
+            deleted: true,
+            updatedMs: Date.now(),
+          }, { merge: true });
+          V15.pendingDeletedIds.delete(delId);
+          V15.noteMetaHashes.delete(delId);
+          writes++;
+        }
+      }
+
+      // 3. Notes & changed pages only
+      for (const note of (AppState.notes || [])) {
+        if (V15.syncCancelRequested) break;
+        const pages = Array.isArray(note.pages) ? note.pages : [];
+        let noteTouched = false;
+
+        for (const page of pages) {
+          if (!page.id) page.id = generateId('page');
+          const key = v15PageHashKey(note.id, page.id);
+          const pDigest = v15ComputePageDigest(page);
+          if (V15.pageHashes.get(key) !== pDigest) {
+            try {
+              const payload = await v15PrepareCloudPagePayload(page);
+              await setDoc(doc(V15.db, 'users', uid, 'notes', note.id, 'pages', page.id), payload);
+              V15.pageHashes.set(key, pDigest);
+              noteTouched = true;
+              writes++;
+            } catch (pageErr) {
+              if (pageErr?.message === 'PAGE_TOO_LARGE' && !silent) {
+                showSnackbar(`「${note.title}」の一部ページが容量上限（1MB）を超えたためローカル保存のみ維持しました`, { duration: 3500 });
+              } else {
+                console.warn('[v15] page push failed', note.id, page.id, pageErr);
+              }
+            }
+          }
+        }
+
+        const meta = v15BuildNoteMetaPayload(note);
+        const mDigest = v15FastHash(JSON.stringify({ ...meta, updatedMs: 0 }));
+        if (noteTouched || V15.noteMetaHashes.get(note.id) !== mDigest) {
+          meta.updatedMs = note.updatedMs || Date.now();
+          await setDoc(doc(V15.db, 'users', uid, 'notes', note.id), meta, { merge: true });
+          V15.noteMetaHashes.set(note.id, mDigest);
+          note.cloudSynced = true;
+          writes++;
+        }
+      }
+
+      if (writes > 0) {
+        V15.lastSyncAt = Date.now();
+        V15.applyingRemote = true;
+        try { saveState(); } finally { V15.applyingRemote = false; }
+      }
+      return writes > 0;
+    }
+
+    async function v15PullSingleRemoteNote(uid, meta) {
+      const { collection, getDocs } = V15.fsMod;
+      const pageSnap = await getDocs(collection(V15.db, 'users', uid, 'notes', meta.id, 'pages'));
+      const pageMap = new Map();
+      pageSnap.forEach((pDoc) => {
+        const d = pDoc.data();
+        if (d) pageMap.set(pDoc.id, { ...d, id: d.id || pDoc.id });
+      });
+
+      const order = Array.isArray(meta.pageOrder) ? meta.pageOrder : [...pageMap.keys()];
+      const pages = [];
+      order.forEach((pid) => {
+        if (pageMap.has(pid)) {
+          pages.push(pageMap.get(pid));
+          pageMap.delete(pid);
+        }
+      });
+      pageMap.forEach((p) => pages.push(p));
+      if (!pages.length) pages.push(createEmptyPage());
+
+      const merged = {
+        id: meta.id,
+        folderId: meta.folderId || 'mybox',
+        title: meta.title || '無題のノート',
+        updatedAt: meta.updatedAt || formatNowTimestamp(new Date()).updatedAt,
+        dateKey: meta.dateKey || formatNowTimestamp(new Date()).dateKey,
+        updatedMs: meta.updatedMs || Date.now(),
+        shared: !!meta.shared,
+        isSharedLesson: !!meta.isSharedLesson,
+        submitted: !!meta.submitted,
+        cloudSynced: true,
+        pages,
+      };
+      pages.forEach((p) => V15.pageHashes.set(v15PageHashKey(merged.id, p.id), v15ComputePageDigest(p)));
+      const metaCheck = v15BuildNoteMetaPayload(merged);
+      V15.noteMetaHashes.set(merged.id, v15FastHash(JSON.stringify({ ...metaCheck, updatedMs: 0 })));
+      return merged;
+    }
+
+    async function v15FullSync(manual = false) {
+      if (!V15.user || !V15.db || !V15.fsMod) return false;
+      if (V15.syncing) return false;
+      V15.syncing = true;
+      V15.syncCancelRequested = false;
+      v15RenderBrandAuthMenu();
+
+      const uid = V15.user.uid;
+      const { doc, getDoc, collection, getDocs } = V15.fsMod;
+      let uiNeedsRefresh = false;
+
+      try {
+        // 1. Pull workspace settings
+        const wsSnap = await getDoc(doc(V15.db, 'users', uid, 'meta', 'workspace'));
+        if (wsSnap.exists()) {
+          const remoteWs = wsSnap.data();
+          const localWsMs = AppState._workspaceUpdatedMs || 0;
+          if ((remoteWs.updatedMs || 0) > localWsMs) {
+            V15.applyingRemote = true;
+            try {
+              if (remoteWs.theme) AppState.theme = remoteWs.theme;
+              if (remoteWs.mode) AppState.mode = remoteWs.mode;
+              if (Array.isArray(remoteWs.folders) && remoteWs.folders.length) AppState.folders = remoteWs.folders;
+              if (Array.isArray(remoteWs.expandedFolderIds)) AppState.expandedFolderIds = remoteWs.expandedFolderIds;
+              if (remoteWs.systemOptions) AppState.systemOptions = { ...AppState.systemOptions, ...remoteWs.systemOptions };
+              if (Array.isArray(remoteWs.penPresets) && remoteWs.penPresets.length) AppState.penPresets = remoteWs.penPresets;
+              if (Array.isArray(remoteWs.rightToolbarSlots) && remoteWs.rightToolbarSlots.length) {
+                AppState.editorUi.rightToolbarSlots = remoteWs.rightToolbarSlots;
+              }
+              AppState._workspaceUpdatedMs = remoteWs.updatedMs;
+              applyThemeAndMode(AppState.theme, AppState.mode, false);
+              if (typeof applySystemOptionsLive === 'function') applySystemOptionsLive();
+              if (typeof v14ApplyRightToolbarSlots === 'function') v14ApplyRightToolbarSlots();
+              const wsPayload = v15BuildWorkspacePayload();
+              V15.workspaceHash = v15FastHash(JSON.stringify({ ...wsPayload, updatedMs: 0 }));
+              uiNeedsRefresh = true;
+            } finally {
+              V15.applyingRemote = false;
+            }
+          }
+        }
+
+        // 2. Pull notes metadata & merge
+        const notesSnap = await getDocs(collection(V15.db, 'users', uid, 'notes'));
+        const remoteMap = new Map();
+        notesSnap.forEach((nDoc) => remoteMap.set(nDoc.id, { ...nDoc.data(), id: nDoc.id }));
+
+        for (const [noteId, rMeta] of remoteMap.entries()) {
+          if (V15.syncCancelRequested) break;
+          const localIdx = AppState.notes.findIndex((n) => n.id === noteId);
+          const localNote = localIdx >= 0 ? AppState.notes[localIdx] : null;
+          const localMs = localNote?.updatedMs || 0;
+          const remoteMs = rMeta.updatedMs || 0;
+
+          if (rMeta.deleted) {
+            if (localNote && remoteMs >= localMs) {
+              AppState.notes.splice(localIdx, 1);
+              AppState.editorUi.openTabIds = (AppState.editorUi.openTabIds || []).filter((id) => id !== noteId);
+              uiNeedsRefresh = true;
+            }
+            continue;
+          }
+
+          if (!localNote || remoteMs > localMs) {
+            const pulled = await v15PullSingleRemoteNote(uid, rMeta);
+            if (localIdx >= 0) AppState.notes[localIdx] = pulled;
+            else AppState.notes.unshift(pulled);
+            uiNeedsRefresh = true;
+          } else {
+            // Local is newer or equal -> let v15PushDirty upload if needed
+            localNote.cloudSynced = true;
+          }
+        }
+
+        // 3. Push any local-only or newer local notes & workspace changes
+        await v15PushDirty(!manual);
+
+        V15.lastSyncAt = Date.now();
+        V15.applyingRemote = true;
+        try { saveState(); } finally { V15.applyingRemote = false; }
+
+        if (uiNeedsRefresh || manual) {
+          if (AppState.currentView === 'home' && typeof renderHomeView === 'function') {
+            renderHomeView();
+          } else if (AppState.currentView === 'editor' && !Step4State.isDrawing && typeof renderEditorAll === 'function') {
+            renderEditorAll();
+          }
+        }
+        return true;
+      } catch (err) {
+        console.error('[v15] full sync failed', err);
+        if (manual) {
+          const isPerm = String(err?.code || '').includes('permission-denied');
+          v15ShowSyncError(isPerm);
+        }
+        return false;
+      } finally {
+        V15.syncing = false;
+        v15RenderBrandAuthMenu();
+      }
+    }
+
+    function v15ShowSyncError(isPermissionDenied) {
+      if (isPermissionDenied) {
+        v14ShowLiquidGlassAlert(
+          'Firestore ルールを確認してください',
+          'データベースへのアクセスが拒否されました。Firebase コンソールの Firestore Database > ルール に同梱の firestore.rules を設定してください。'
+        );
+      } else {
+        showSnackbar('クラウド同期に失敗しました（オフラインまたはネットワークを確認してください）', { duration: 3200 });
+      }
+    }
+
+    function v15AttachRealtimeNotesListener(uid) {
+      if (V15.unsubNotes) { try { V15.unsubNotes(); } catch (_) {} V15.unsubNotes = null; }
+      if (!V15.db || !V15.fsMod) return;
+      const { collection, onSnapshot } = V15.fsMod;
+      let firstSnap = true;
+      V15.unsubNotes = onSnapshot(collection(V15.db, 'users', uid, 'notes'), async (snap) => {
+        if (firstSnap) { firstSnap = false; return; }
+        if (snap.metadata.hasPendingWrites || V15.syncing) return;
+        let changed = false;
+        for (const ch of snap.docChanges()) {
+          const meta = { ...ch.doc.data(), id: ch.doc.id };
+          const idx = AppState.notes.findIndex((n) => n.id === meta.id);
+          const localMs = idx >= 0 ? (AppState.notes[idx].updatedMs || 0) : 0;
+          if (ch.type === 'removed' || meta.deleted) {
+            if (idx >= 0 && (meta.updatedMs || Date.now()) >= localMs) {
+              AppState.notes.splice(idx, 1);
+              changed = true;
+            }
+          } else if ((meta.updatedMs || 0) > localMs) {
+            try {
+              const pulled = await v15PullSingleRemoteNote(uid, meta);
+              if (idx >= 0) AppState.notes[idx] = pulled;
+              else AppState.notes.unshift(pulled);
+              changed = true;
+            } catch (e) {
+              console.warn('[v15] realtime pull failed', e);
+            }
+          }
+        }
+        if (changed) {
+          V15.lastSyncAt = Date.now();
+          V15.applyingRemote = true;
+          try { saveState(); } finally { V15.applyingRemote = false; }
+          if (AppState.currentView === 'home' && typeof renderHomeView === 'function') {
+            renderHomeView();
+          } else if (AppState.currentView === 'editor' && !Step4State.isDrawing && typeof renderEditorAll === 'function') {
+            renderEditorAll();
+          }
+        }
+      }, (err) => {
+        console.warn('[v15] realtime listener error', err);
+      });
+    }
+
+    function v15SchedulePush(delayMs = 1800) {
+      if (!V15.user || V15.applyingRemote) return;
+      clearTimeout(V15.pushTimer);
+      V15.pushTimer = setTimeout(() => {
+        V15.pushTimer = 0;
+        v15PushDirty(true).catch((e) => console.warn('[v15] auto-push failed', e));
+      }, delayMs);
+    }
+
+    async function v15SignInWithGoogle() {
+      if (V15.signingIn) return;
+      if (location.protocol === 'file:') {
+        v14ShowLiquidGlassAlert('Web サーバー上で開いてください', 'Google ログインは Firebase Hosting（https://amimoji-classroom.web.app）または http://localhost 上で利用できます。');
+        return;
+      }
+      V15.signingIn = true;
+      const gBtn = document.getElementById('v15-btn-google-login');
+      if (gBtn) gBtn.disabled = true;
+      v15SetLoginStatus('Google アカウントでログインしています…');
+
+      try {
+        await v15LoadFirebaseSdk();
+        const { GoogleAuthProvider, signInWithPopup, signInWithRedirect, setPersistence, browserLocalPersistence } = V15.authMod;
+        await setPersistence(V15.auth, browserLocalPersistence);
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+
+        try {
+          await signInWithPopup(V15.auth, provider);
+          localStorage.setItem(V15_AUTH_CHOICE_KEY, 'google');
+          v15HideLoginScreen();
+          showSnackbar('Google アカウントでログインしました（クラウド同期 ON）', { duration: 2400 });
+        } catch (popErr) {
+          const code = popErr?.code || '';
+          if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+            v15SetLoginStatus('Google ログイン画面へ移動しています…');
+            localStorage.setItem(V15_AUTH_CHOICE_KEY, 'google');
+            await signInWithRedirect(V15.auth, provider);
+            return;
+          }
+          if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+            v15SetLoginStatus('ログインがキャンセルされました');
+            return;
+          }
+          if (code === 'auth/unauthorized-domain') {
+            v15SetLoginStatus('');
+            v14ShowLiquidGlassAlert(
+              '承認済みドメインの設定が必要です',
+              `現在のドメイン（${location.hostname}）が Firebase Authentication の承認済みドメインに未登録です。Firebase コンソール > Authentication > 設定 > 承認済みドメイン に追加するか、Firebase Hosting の URL から開いてください。`
+            );
+            return;
+          }
+          throw popErr;
+        }
+      } catch (err) {
+        console.error('[v15] Google sign-in error', err);
+        v15SetLoginStatus('ログインに失敗しました。ネットワークや Firebase 設定を確認してください。');
+        v14ShowLiquidGlassAlert('ログインに失敗しました', err?.message || 'Google ログインを開始できませんでした。');
+      } finally {
+        V15.signingIn = false;
+        if (gBtn) gBtn.disabled = false;
+      }
+    }
+
+    function v15ContinueAsGuest() {
+      try { localStorage.setItem(V15_AUTH_CHOICE_KEY, 'guest'); } catch (_) {}
+      v15HideLoginScreen();
+      if (!V15.user) v15UpdateUserProfileUI(null);
+      showSnackbar('ゲストモードで開始しました（右上のアプリアイコンからいつでもログインできます）', { duration: 2800 });
+    }
+
+    async function v15SignOut(returnToLogin = true) {
+      if (V15.unsubNotes) { try { V15.unsubNotes(); } catch (_) {} V15.unsubNotes = null; }
+      clearTimeout(V15.pushTimer);
+      V15.pushTimer = 0;
+
+      if (V15.user) {
+        try { await v15PushDirty(true); } catch (_) {}
+      }
+      if (V15.auth && V15.authMod) {
+        try { await V15.authMod.signOut(V15.auth); } catch (_) {}
+      }
+      V15.user = null;
+      V15.workspaceHash = '';
+      V15.noteMetaHashes.clear();
+      V15.pageHashes.clear();
+      V15.lastSyncAt = 0;
+      try {
+        localStorage.removeItem(V15_AUTH_CHOICE_KEY);
+        localStorage.removeItem(V15_CACHED_USER_KEY);
+      } catch (_) {}
+
+      v15UpdateUserProfileUI(null);
+      if (AppState.currentView === 'editor' && typeof closeStep3NoteEditor === 'function') {
+        closeStep3NoteEditor();
+      }
+      if (returnToLogin) v15ShowLoginScreen();
+    }
+
+    function initV15Firebase() {
+      try {
+        // 1. オフラインPWA起動でも前回の Google ログイン表示名を即座に復元
+        try {
+          const cachedChoice = localStorage.getItem(V15_AUTH_CHOICE_KEY);
+          const cachedUserRaw = localStorage.getItem(V15_CACHED_USER_KEY);
+          if (cachedChoice === 'google' && cachedUserRaw) {
+            const cu = JSON.parse(cachedUserRaw);
+            if (cu && cu.uid) v15UpdateUserProfileUI(cu);
+          } else {
+            v15RenderBrandAuthMenu();
+          }
+        } catch (_) {
+          v15RenderBrandAuthMenu();
+        }
+
+        // 2. 初回ログイン画面の2ボタン
+        document.getElementById('v15-btn-google-login')?.addEventListener('click', () => v15SignInWithGoogle());
+        document.getElementById('v15-btn-guest-continue')?.addEventListener('click', () => v15ContinueAsGuest());
+
+        // 3. ホーム右上アプリアイコンメニュー内のログイン／同期／ログアウト（window capture 相で v6 より先に捕捉）
+        window.addEventListener('click', (e) => {
+          const btn = e.target?.closest?.('[data-v15-brand]');
+          if (btn) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            if (typeof v6ToggleBrandMenu === 'function') v6ToggleBrandMenu(false);
+            const act = btn.dataset.v15Brand;
+            if (act === 'google-login') v15SignInWithGoogle();
+            else if (act === 'sync-now') document.getElementById('btn-cloud-sync')?.click();
+            return;
+          }
+          const brandAct = e.target?.closest?.('[data-v6-brand]');
+          if (brandAct) {
+            const k = brandAct.dataset.v6Brand;
+            if (k === 'logout') {
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+              if (typeof v6ToggleBrandMenu === 'function') v6ToggleBrandMenu(false);
+              if (V15.user) {
+                document.getElementById('step6-logout-modal')?.classList.remove('hidden');
+              } else {
+                v15ShowLoginScreen();
+              }
+              return;
+            }
+            if (k === 'account') {
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+              if (typeof v6ToggleBrandMenu === 'function') v6ToggleBrandMenu(false);
+              if (V15.user) {
+                v14ShowLiquidGlassAlert(
+                  'アカウント情報',
+                  `ログイン中：${V15.user.displayName || 'Googleユーザー'}\nメール：${V15.user.email || '—'}\n同期状態：Cloud Firestore 連携中（無料枠）`
+                );
+              } else {
+                v14ShowLiquidGlassAlert(
+                  'アカウント情報（ゲストモード）',
+                  '現在ゲストモード（この端末のみ保存）です。Google でログインすると端末間でデータを自動同期できます。'
+                );
+              }
+              return;
+            }
+          }
+        }, true);
+
+        // 4. ログアウト確認モーダルの「ログアウト」実行を Firebase ログアウトへ接続（capture 相）
+        document.getElementById('btn-confirm-logout')?.addEventListener('click', async (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          document.getElementById('step6-logout-modal')?.classList.add('hidden');
+          await v15SignOut(true);
+          showSnackbar('ログアウトしました', { duration: 1800 });
+        }, true);
+
+        // 5. ホーム上部クラウド同期ボタン＆エディタ右ドック同期ボタンを Firestore 同期へ連動
+        document.getElementById('btn-cloud-sync')?.addEventListener('click', async (e) => {
+          if (!V15.user) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            saveState();
+            showSnackbar('ゲストモードのためローカル保存しました。クラウド同期には Google ログインが必要です。', {
+              duration: 3600,
+              actionLabel: 'Google でログイン',
+              onAction: () => v15SignInWithGoogle(),
+            });
+            return;
+          }
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (V15.syncing) {
+            V15.syncCancelRequested = true;
+            return;
+          }
+          const folder = typeof findFolderById === 'function' ? findFolderById(AppState.selectedFolderId) : null;
+          const label = document.getElementById('v13-sync-label');
+          if (label) label.textContent = `${folder ? folder.name : 'マイボックス'} の同期中です`;
+          document.getElementById('home-user-profile')?.classList.add('hidden');
+          document.getElementById('v13-sync-status')?.classList.remove('hidden');
+          document.getElementById('v13-sync-cancel-badge')?.classList.remove('hidden');
+          document.getElementById('icon-cloud-sync')?.classList.add('is-spinning');
+
+          const ok = await v15FullSync(true);
+
+          document.getElementById('icon-cloud-sync')?.classList.remove('is-spinning');
+          document.getElementById('v13-sync-status')?.classList.add('hidden');
+          document.getElementById('v13-sync-cancel-badge')?.classList.add('hidden');
+          document.getElementById('home-user-profile')?.classList.remove('hidden');
+          if (V15.syncCancelRequested) {
+            showSnackbar('同期をキャンセルしました', { duration: 1600 });
+          } else if (ok) {
+            showSnackbar('クラウド同期が完了しました（すべてのノートが最新です）', { duration: 2200 });
+          }
+        }, true);
+
+        document.getElementById('v14-dock-sync')?.addEventListener('click', () => {
+          if (V15.user) v15FullSync(true);
+        });
+
+        // 6. saveState() とノート削除をフックして差分自動同期
+        const _v15o_saveState = saveState;
+        saveState = function () {
+          if (!V15.applyingRemote) {
+            const now = Date.now();
+            AppState._workspaceUpdatedMs = now;
+            const activeId = AppState.editorUi?.activeNoteId;
+            if (activeId) {
+              const activeNote = (AppState.notes || []).find((n) => n.id === activeId);
+              if (activeNote) activeNote.updatedMs = now;
+            }
+            (AppState.notes || []).forEach((n) => { if (!n.updatedMs) n.updatedMs = now; });
+          }
+          const r = _v15o_saveState.apply(this, arguments);
+          if (V15.user && !V15.applyingRemote) v15SchedulePush(1800);
+          return r;
+        };
+
+        if (typeof deleteSelectedNotes === 'function') {
+          const _v15o_delNotes = deleteSelectedNotes;
+          deleteSelectedNotes = function () {
+            const targetIds = [...(AppState.homeUi?.selectedNoteIds || [])];
+            const r = _v15o_delNotes.apply(this, arguments);
+            if (V15.user && targetIds.length) {
+              targetIds.forEach((id) => V15.pendingDeletedIds.add(id));
+              v15SchedulePush(5200); // 元に戻す(5秒)猶予のあとクラウド削除
+            }
+            return r;
+          };
+        }
+
+        // ページ離脱時に未送信の編集をフラッシュ
+        const flushCloud = () => {
+          if (V15.user && V15.pushTimer) {
+            clearTimeout(V15.pushTimer);
+            V15.pushTimer = 0;
+            v15PushDirty(true).catch(() => {});
+          }
+        };
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushCloud(); });
+        window.addEventListener('pagehide', flushCloud);
+
+        // 7. Firebase SDK 初期化＆PWA永続ログイン監視（オフライン時は静かにスキップ）
+        if (location.protocol === 'https:' || location.protocol === 'http:') {
+          v15LoadFirebaseSdk().then(async () => {
+            const { onAuthStateChanged, getRedirectResult } = V15.authMod;
+            try {
+              const redir = await getRedirectResult(V15.auth);
+              if (redir?.user) {
+                localStorage.setItem(V15_AUTH_CHOICE_KEY, 'google');
+                v15HideLoginScreen();
+              }
+            } catch (re) {
+              console.warn('[v15] redirect result warning', re);
+            }
+
+            onAuthStateChanged(V15.auth, (user) => {
+              V15.user = user || null;
+              if (user) {
+                try {
+                  localStorage.setItem(V15_AUTH_CHOICE_KEY, 'google');
+                  localStorage.setItem(V15_CACHED_USER_KEY, JSON.stringify({
+                    uid: user.uid,
+                    displayName: user.displayName || '',
+                    email: user.email || '',
+                    photoURL: user.photoURL || '',
+                  }));
+                } catch (_) {}
+                v15HideLoginScreen();
+                v15UpdateUserProfileUI(user);
+                v15FullSync(false).then(() => v15AttachRealtimeNotesListener(user.uid));
+              } else {
+                if (V15.unsubNotes) { try { V15.unsubNotes(); } catch (_) {} V15.unsubNotes = null; }
+                const choice = localStorage.getItem(V15_AUTH_CHOICE_KEY);
+                if (choice === 'google' && !navigator.onLine) {
+                  // オフライン起動時はキャッシュ済みアカウント表示を維持
+                  return;
+                }
+                v15UpdateUserProfileUI(null);
+                if (!choice) v15ShowLoginScreen();
+              }
+            });
+          }).catch((err) => {
+            console.warn('[v15] Firebase SDK offline/unavailable:', err);
+          });
+        }
+
+        window.V15Firebase = {
+          openLoginScreen: v15ShowLoginScreen,
+          signInWithGoogle: v15SignInWithGoogle,
+          continueAsGuest: v15ContinueAsGuest,
+          signOut: v15SignOut,
+          syncNow: () => v15FullSync(true),
+          getStatus: () => ({
+            loggedIn: !!V15.user,
+            uid: V15.user?.uid || null,
+            displayName: V15.user?.displayName || null,
+            choice: localStorage.getItem(V15_AUTH_CHOICE_KEY),
+            lastSyncAt: V15.lastSyncAt,
+          }),
+        };
+      } catch (err) {
+        console.error('[v15] init failed', err);
+      }
+    }
+
     function initApp() {
       try {
         // 1. localStorage から状態を復元（初回はデフォルトデータを投入）
@@ -4344,6 +5227,7 @@
         if (typeof initV10Features === 'function') initV10Features(); // v10.0
         if (typeof initV13Features === 'function') initV13Features(); // v13.0
         if (typeof initV14Features === 'function') initV14Features(); // v14.0
+        if (typeof initV15Firebase === 'function') initV15Firebase(); // v15.0
 
         // 4. Step 1 単体実行時のプレビューパネル表示＆イベント設定
         bindStep1PreviewEvents();

@@ -86,6 +86,8 @@
     .v7-splash-title b { font-weight: 300 !important; color: #F0182E !important; }
     .v7-splash-title span { color: #4A4A4E !important; font-weight: 300 !important; }
     @media (max-width: 700px) { #v10-logo { width: 190px; height: 190px; } .v7-splash-title { font-size: 24px !important; } }
+    #v15-login-screen { position: fixed; inset: 0; z-index: 9600; background: #FFFFFF; display: flex; align-items: center; justify-content: center; }
+    #v15-login-screen.hidden { display: none !important; }
   </style>
 </head>
 <body class="h-screen w-screen overflow-hidden antialiased">
@@ -117,6 +119,48 @@
       };
       // 万一 initApp が遅延しても最大2.8秒で自動解除
       setTimeout(window.__v7HideSplash, 2800);
+    })();
+  </script>
+
+  <!-- [v15.0] 初回起動ログイン画面（本家 MetaMoJi ログイン画面準拠） -->
+  <div id="v15-login-screen" class="hidden" role="dialog" aria-modal="true" aria-labelledby="v15-login-logo">
+    <div class="v15-login-ver">v15.0.0</div>
+    <div class="v15-login-inner">
+      <h1 id="v15-login-logo" class="v15-login-wordmark">
+        <span class="v15-brand-red">AmiMoji</span><span class="v15-brand-dark">ClassRoom</span>
+      </h1>
+      <div class="v15-login-btn-stack">
+        <button type="button" id="v15-btn-google-login" class="v15-login-btn">
+          <span class="v15-login-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26">
+              <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+              <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+              <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"/>
+              <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+            </svg>
+          </span>
+          <span class="v15-login-label">Google でログイン</span>
+        </button>
+        <button type="button" id="v15-btn-guest-continue" class="v15-login-btn">
+          <span class="v15-login-ico" aria-hidden="true">
+            <span class="material-symbols-rounded" style="font-size: 27px; color: #5F6368;">person</span>
+          </span>
+          <span class="v15-login-label">ゲストモードで続行</span>
+        </button>
+      </div>
+      <div id="v15-login-status" class="v15-login-status hidden" role="status"></div>
+      <p class="v15-login-note">Google でログインすると、クラウド経由で端末間のノート同期が有効になります。<br />ゲストモードでも後からホーム右上のアプリアイコンからログインできます。</p>
+    </div>
+  </div>
+  <script>
+    (function(){
+      try {
+        var choice = localStorage.getItem('amimoji_v15_auth_choice');
+        if (!choice) {
+          var ls = document.getElementById('v15-login-screen');
+          if (ls) ls.classList.remove('hidden');
+        }
+      } catch (e) {}
     })();
   </script>
 
@@ -1104,10 +1148,11 @@
       <input id="v5-note-pdf-input" type="file" accept="application/pdf" class="hidden" />
       <input id="v5-note-image-input" type="file" accept="image/*" class="hidden" />
 
-      <!-- [v6.0] #v5-note-image-input の直後：AmiMoJi 赤アイコンメニュー -->
+      <!-- [v6.0 / v15.0] #v5-note-image-input の直後：AmiMoJi 赤アイコンメニュー -->
       <div id="v6-brand-menu" class="v6-brand-menu hidden" role="menu" aria-label="AmiMoJi メニュー">
+        <div id="v15-brand-auth-area" class="v15-brand-auth-area"></div>
         <button type="button" class="v6-brand-item" data-v6-brand="logout">
-          <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-on-surface-variant);">logout</span>ログアウト
+          <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-on-surface-variant);">logout</span><span id="v15-brand-logout-label">ログイン画面へ戻る</span>
         </button>
         <button type="button" class="v6-brand-item" data-v6-brand="account">
           <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-on-surface-variant);">manage_accounts</span>アカウント情報
@@ -1121,7 +1166,7 @@
         <button type="button" class="v6-brand-item" data-v6-brand="customize">
           <span class="material-symbols-outlined" style="font-size: 20px; color: var(--md-primary);">palette</span>外観・テーマ設定（M3）
         </button>
-        <div class="v6-brand-ver"><span>バージョン</span><span>3.15.2</span></div>
+        <div class="v6-brand-ver"><span>バージョン</span><span>15.0.0</span></div>
       </div>
 
       <div id="v4-layer-panel" class="v4-layer-panel hidden" role="dialog" aria-label="レイヤー">

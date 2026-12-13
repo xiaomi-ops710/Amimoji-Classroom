@@ -4489,3 +4489,218 @@ input[type="range"]::-moz-range-thumb { width: 46px; height: 28px; border-radius
 }
 .v14-spin-once { animation: v14SpinOnce 0.55s ease; }
 
+/* ===== v15.0：初回ログイン画面（本家準拠）＆ Google アカウント連携メニュー ===== */
+#v15-login-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9600;
+  background: #FFFFFF;
+  color: #1F1F23;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 20px calc(28px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  transition: opacity 220ms ease;
+}
+#v15-login-screen.hidden { display: none !important; }
+:root[data-mode="dark"] #v15-login-screen {
+  background: #1A1A1E;
+  color: #F4F4F8;
+}
+.v15-login-ver {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  right: calc(18px + env(safe-area-inset-right, 0px));
+  font-size: 13px;
+  font-weight: 400;
+  color: #6E6E74;
+  letter-spacing: 0.02em;
+}
+:root[data-mode="dark"] .v15-login-ver { color: #A0A0A8; }
+.v15-login-inner {
+  width: min(92vw, 440px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: -6vh;
+}
+.v15-login-wordmark {
+  margin: 0 0 36px;
+  font-family: "Jost", "Futura", "Century Gothic", "Avenir Next", "Noto Sans JP", sans-serif;
+  font-size: clamp(34px, 7.6vw, 48px);
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: 0.015em;
+  text-align: center;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.24em;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.v15-brand-red { color: #C62828; font-weight: 300; }
+.v15-brand-dark { color: #1F1F23; font-weight: 300; }
+:root[data-mode="dark"] .v15-brand-dark { color: #F0F0F5; }
+
+.v15-login-btn-stack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.v15-login-btn {
+  width: 100%;
+  height: 58px;
+  padding: 0 24px;
+  border-radius: 6px;
+  border: 1px solid #6E6E74;
+  background: #FFFFFF;
+  color: #1F1F23;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 90ms ease, box-shadow 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.v15-login-btn:hover {
+  background: #F6F6F9;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+.v15-login-btn:active {
+  background: #EBEBF0;
+  transform: scale(0.99);
+}
+.v15-login-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+:root[data-mode="dark"] .v15-login-btn {
+  background: #26262C;
+  border-color: #5C5C66;
+  color: #F4F4F8;
+}
+:root[data-mode="dark"] .v15-login-btn:hover { background: #2F2F37; }
+.v15-login-ico {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.v15-login-label {
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-align: left;
+}
+.v15-login-status {
+  margin-top: 18px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #C62828;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.v15-login-status.hidden { display: none !important; }
+.v15-login-note {
+  margin: 24px 0 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: #76767D;
+  text-align: center;
+  text-wrap: balance;
+}
+:root[data-mode="dark"] .v15-login-note { color: #9E9EA8; }
+
+/* ホーム右上アプリアイコンメニュー内の Google アカウント・同期ブロック */
+.v15-brand-auth-area {
+  padding: 10px 14px 10px;
+  border-bottom: 1px solid var(--md-outline-variant);
+  background: color-mix(in srgb, var(--md-surface-container-low) 70%, transparent);
+  border-radius: 12px 12px 0 0;
+}
+.v15-brand-user-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.v15-brand-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #E8E8EE;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #5A5A62;
+}
+.v15-brand-user-meta {
+  min-width: 0;
+  flex: 1;
+}
+.v15-brand-user-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v15-brand-user-sub {
+  font-size: 11px;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v15-brand-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: #E6F4EA;
+  color: #137333;
+  margin-top: 3px;
+}
+.v15-brand-sync-pill.is-guest {
+  background: #ECECF0;
+  color: #5F6368;
+}
+:root[data-mode="dark"] .v15-brand-sync-pill { background: #1E3A2A; color: #81C995; }
+:root[data-mode="dark"] .v15-brand-sync-pill.is-guest { background: #34343C; color: #B4B4BE; }
+.v15-brand-google-btn {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid #BDBDC4;
+  background: #FFFFFF;
+  color: #1F1F23;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.v15-brand-google-btn:hover { background: #F4F4F8; }
+:root[data-mode="dark"] .v15-brand-google-btn {
+  background: #2C2C34;
+  border-color: #52525C;
+  color: #F4F4F8;
+}
+
+
