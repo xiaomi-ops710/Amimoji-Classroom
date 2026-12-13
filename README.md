@@ -1,6 +1,6 @@
-# AmiMoji ClassRoom
+# AmiMoji ClassRoom (v15.1.0)
 
-Material Design 3（M3）ベースのタブレット／Web向けデジタルノート＆授業ワークスペースアプリ（PWA対応）です。
+Material Design 3（M3）ベースのタブレット／Web向けデジタルノート＆授業ワークスペースアプリ（PWA・Firebaseクラウド同期対応 / Version 15.1.0）です。
 
 ## 主な機能
 - **手書き・図形描画（書く／消す／選ぶ）**: スムージング補正付きの滑らかな Apple Pencil 描画、図形描画（直線・矢印・四角・楕円）、ストローク／範囲消しゴム、投げ縄・矩形選択＆一括移動・複製。

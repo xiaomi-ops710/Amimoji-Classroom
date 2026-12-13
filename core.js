@@ -610,7 +610,7 @@
      * 新規ノートを作成する
      * @param {string|null} customDateKey - カレンダーから日付指定作成する場合の YYYY-MM-DD
      */
-    function createNewNote(customDateKey = null) {
+    function createNewNote(customDateKey = null, presetOpts = null) {
       const nowInfo = formatNowTimestamp(new Date());
       const dateKey = customDateKey || nowInfo.dateKey;
 
@@ -624,12 +624,32 @@
       }
 
       // 同名タイトルの重複回避
-      let baseTitle = dateKey;
+      let baseTitle = presetOpts?.titlePrefix ? `${presetOpts.titlePrefix} ${dateKey}` : dateKey;
       let finalTitle = baseTitle;
       let suffix = 2;
       while (AppState.notes.some((n) => n.title === finalTitle && n.folderId === targetFolderId)) {
         finalTitle = `${baseTitle} (${suffix})`;
         suffix += 1;
+      }
+
+      const firstPage = createEmptyPage({
+        template: presetOpts?.template || 'plain',
+        color: presetOpts?.color || '#FFFFFF',
+        orientation: presetOpts?.orientation || 'portrait',
+      });
+      if (Array.isArray(presetOpts?.initialTexts)) {
+        firstPage.texts = presetOpts.initialTexts.map((t) => ({
+          id: generateId('txt'),
+          layerId: 'student',
+          ...deepClone(t),
+        }));
+      }
+      if (Array.isArray(presetOpts?.initialStrokes)) {
+        firstPage.strokes = presetOpts.initialStrokes.map((s) => ({
+          id: generateId('stroke'),
+          layerId: 'student',
+          ...deepClone(s),
+        }));
       }
 
       const newNote = {
@@ -642,13 +662,7 @@
         cloudSynced: true,
         isSharedLesson: targetFolderId.startsWith('shared_'),
         submitted: false,
-        pages: [
-          createEmptyPage({
-            template: 'plain',
-            color: '#FFFFFF',
-            orientation: 'portrait',
-          }),
-        ],
+        pages: [firstPage],
       };
 
       if (typeof window.v16PrepareNewNote === 'function') {
@@ -1144,7 +1158,8 @@
         }
         newCard.addEventListener('click', () => {
           if (isSelecting) return;
-          createNewNote();
+          if (typeof window.v151OpenNewNoteModal === 'function') window.v151OpenNewNoteModal();
+          else createNewNote();
         });
         container.appendChild(newCard);
       }
@@ -2021,14 +2036,12 @@
         tabEl.title = note.title;
 
         const isShared = !!(note.isSharedLesson || note.shared || note.folderId === 'sharedbox');
-        const shareIcon = isShared ? 'group' : 'person';
-        const shareTitle = isShared ? '共有中（授業ノート）' : '個人ノート';
         tabEl.innerHTML = `
           <button type="button" class="editor-tab-close v14-tab-close" data-close-tab="${note.id}" title="タブを閉じる" aria-label="タブを閉じる">
             <span class="material-symbols-outlined">cancel</span>
           </button>
           <span class="v14-tab-title">${note.title}</span>
-          <span class="material-symbols-outlined v14-tab-share" title="${shareTitle}">${shareIcon}</span>
+          ${isShared ? '<span class="material-symbols-outlined v14-tab-share" title="共有中（授業ノート）">group</span>' : ''}
         `;
 
         tabEl.addEventListener('click', () => {
@@ -2261,6 +2274,35 @@
           ctx.lineTo(marginX + innerW, y);
           ctx.stroke();
         }
+      } else if (tpl === 'ruled-wide') {
+        // 横罫（ワイド・34px間隔）＋左マージン
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.28)';
+        ctx.lineWidth = 1;
+        for (let y = 66; y < h - 32; y += 34) {
+          ctx.beginPath();
+          ctx.moveTo(36, y);
+          ctx.lineTo(w - 36, y);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(211, 47, 47, 0.22)';
+        ctx.beginPath();
+        ctx.moveTo(64, 36);
+        ctx.lineTo(64, h - 36);
+        ctx.stroke();
+      } else if (tpl === 'split') {
+        // 2分割ノート（中央縦線＋ヘッダー区切り）
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.38)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(w / 2, 36);
+        ctx.lineTo(w / 2, h - 36);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.22)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(36, 68);
+        ctx.lineTo(w - 36, 68);
+        ctx.stroke();
       }
 
       ctx.restore();
@@ -2407,107 +2449,12 @@
         }
       });
 
-      // 4. テキスト＆付箋オブジェクト描画
+      // 4. テキスト＆付箋はネイティブ解像度の DOM レイヤーで鮮明描画するため Canvas 側は移動選択枠のみ描く
       (page.texts || []).forEach((t) => {
-        // Step 5 文字モードで編集中のテキストボックスは DOM レイヤーで描画するためスキップ
-        if (
-          typeof Step5State !== 'undefined' &&
-          AppState.editorUi.activeTool === 'text' &&
-          Step5State.selectedTextId === t.id
-        ) {
-          return;
-        }
-
         const tx = t.x || 40;
         const ty = t.y || 40;
         const tw = t.width || 240;
         const th = t.height || 80;
-        const boxStyle = t.boxStyle || (t.isSticky ? 'sticky' : 'transparent');
-        const isVertical = t.writingMode === 'vertical-rl';
-
-        ctx.save();
-        if (boxStyle === 'sticky') {
-          ctx.shadowColor = 'rgba(0,0,0,0.14)';
-          ctx.shadowBlur = 8;
-          ctx.shadowOffsetY = 3;
-          ctx.fillStyle = t.bgColor || '#FFF59D';
-          ctx.fillRect(tx, ty, tw, th);
-          ctx.shadowColor = 'transparent';
-          ctx.strokeStyle = 'rgba(180,150,20,0.35)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(tx, ty, tw, th);
-        } else if (boxStyle === 'bordered') {
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(tx, ty, tw, th);
-          ctx.strokeStyle = '#49454F';
-          ctx.lineWidth = 1.5;
-          ctx.strokeRect(tx, ty, tw, th);
-        }
-
-        const fontSize = Math.max(10, Number(t.fontSize) || 16);
-        const resolvedFamily = (typeof resolveStep5FontFamily === 'function')
-          ? resolveStep5FontFamily(t.fontFamily)
-          : `"${t.fontFamily || 'Noto Sans JP'}", sans-serif`;
-        const fontStyle = `${t.italic ? 'italic ' : ''}${t.bold ? '700 ' : '400 '}${fontSize}px ${resolvedFamily}`;
-        ctx.font = fontStyle;
-        ctx.fillStyle = t.color || '#1C1B1F';
-        ctx.textBaseline = 'top';
-
-        const lines = String(t.content || '').split('\n');
-
-        if (isVertical) {
-          // 縦書き（右から左へ行を進め、各行を上から下へ描画）
-          ctx.textAlign = 'center';
-          const colStep = fontSize * 1.48;
-          const charStep = fontSize * 1.15;
-          let colX = tx + tw - 10 - fontSize * 0.5;
-          lines.forEach((line) => {
-            let cy = ty + 10;
-            for (const ch of Array.from(line)) {
-              if (cy + fontSize > ty + th - 6) {
-                colX -= colStep;
-                cy = ty + 10;
-              }
-              if (colX < tx + 8) break;
-              ctx.fillText(ch, colX, cy);
-              cy += charStep;
-            }
-            colX -= colStep;
-          });
-        } else {
-          const align = t.align || 'left';
-          ctx.textAlign = align;
-          const drawX = align === 'center' ? tx + tw / 2 : align === 'right' ? tx + tw - 10 : tx + 10;
-          const lineHeight = fontSize * 1.48;
-          lines.forEach((line, idx) => {
-            const ly = ty + 8 + idx * lineHeight;
-            ctx.fillText(line, drawX, ly, Math.max(20, tw - 20));
-
-            if (t.underline || t.strike) {
-              const mWidth = Math.min(ctx.measureText(line).width, Math.max(20, tw - 20));
-              let lineStartX = drawX;
-              if (align === 'center') lineStartX = drawX - mWidth / 2;
-              else if (align === 'right') lineStartX = drawX - mWidth;
-
-              ctx.strokeStyle = t.color || '#1C1B1F';
-              ctx.lineWidth = Math.max(1, fontSize / 14);
-              if (t.underline) {
-                ctx.beginPath();
-                ctx.moveTo(lineStartX, ly + fontSize + 1);
-                ctx.lineTo(lineStartX + mWidth, ly + fontSize + 1);
-                ctx.stroke();
-              }
-              if (t.strike) {
-                ctx.beginPath();
-                ctx.moveTo(lineStartX, ly + fontSize * 0.55);
-                ctx.lineTo(lineStartX + mWidth, ly + fontSize * 0.55);
-                ctx.stroke();
-              }
-            }
-          });
-        }
-        ctx.restore();
-
         drawMoveSelectionFrameIfNeeded(ctx, t.id, tx, ty, tw, th);
       });
 
@@ -2561,7 +2508,7 @@
       if (!ctx) return;
 
       const now = performance.now();
-      const FADE_MS = 700;
+      const FADE_MS = 1350;
 
       // 期限切れポイントを除外
       EditorRuntime.laserPoints = EditorRuntime.laserPoints.filter((p) => now - p.t < FADE_MS);
@@ -2584,23 +2531,25 @@
           const curr = pts[i];
           if (curr.breakBefore) continue;
           const age = now - curr.t;
-          const alpha = Math.max(0, 1 - age / FADE_MS);
+          const rawAlpha = Math.max(0, 1 - age / FADE_MS);
+          const alpha = Math.pow(rawAlpha, 1.35);
+          if (alpha <= 0.01) continue;
 
-          // 外側の赤いグロー
+          // 外側のやわらかい赤い光彩（IMG_5681 準拠）
           ctx.save();
-          ctx.strokeStyle = `rgba(255, 23, 68, ${alpha * 0.45})`;
-          ctx.shadowColor = 'rgba(255, 23, 68, 0.9)';
-          ctx.shadowBlur = 14;
-          ctx.lineWidth = 10 * alpha + 2;
+          ctx.strokeStyle = `rgba(255, 36, 48, ${alpha * 0.34})`;
+          ctx.shadowColor = `rgba(255, 24, 42, ${alpha * 0.72})`;
+          ctx.shadowBlur = 10 * alpha + 2;
+          ctx.lineWidth = 7.5 * (0.55 + 0.45 * alpha);
           ctx.beginPath();
           ctx.moveTo(prev.x, prev.y);
           ctx.lineTo(curr.x, curr.y);
           ctx.stroke();
 
-          // 内側の明るい芯
+          // 内側の鮮やかな赤芯
           ctx.shadowBlur = 0;
-          ctx.strokeStyle = `rgba(255, 235, 238, ${alpha * 0.95})`;
-          ctx.lineWidth = 3.2 * alpha + 0.8;
+          ctx.strokeStyle = `rgba(235, 28, 36, ${alpha * 0.96})`;
+          ctx.lineWidth = 3.2 * (0.5 + 0.5 * alpha);
           ctx.beginPath();
           ctx.moveTo(prev.x, prev.y);
           ctx.lineTo(curr.x, curr.y);
@@ -2608,21 +2557,23 @@
           ctx.restore();
         }
 
-        // 先端の赤い発光ドット
+        // 先端の発光レッドドット
         const tip = pts[pts.length - 1];
         const tipAlpha = Math.max(0, 1 - (now - tip.t) / FADE_MS);
-        ctx.save();
-        ctx.shadowColor = '#FF1744';
-        ctx.shadowBlur = 16;
-        ctx.fillStyle = `rgba(255, 23, 68, ${tipAlpha})`;
-        ctx.beginPath();
-        ctx.arc(tip.x, tip.y, 6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = `rgba(255, 255, 255, ${tipAlpha})`;
-        ctx.beginPath();
-        ctx.arc(tip.x, tip.y, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        if (tipAlpha > 0.05) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(255, 24, 42, 0.85)';
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = `rgba(240, 28, 36, ${tipAlpha * 0.95})`;
+          ctx.beginPath();
+          ctx.arc(tip.x, tip.y, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(255, 220, 224, ${tipAlpha * 0.9})`;
+          ctx.beginPath();
+          ctx.arc(tip.x, tip.y, 1.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
 
       ctx.restore();
@@ -4078,41 +4029,82 @@
      */
     function renderEraserFloatingBar(host) {
       const mode = AppState.editorUi.eraserMode === 'point' ? 'point' : 'stroke';
+      const sizeKey = AppState.editorUi.eraserSize || 'large';
+      const radiusMap = { small: 10, medium: 20, large: 36 };
+      const activeR = radiusMap[sizeKey] || 20;
+      Step4State.STROKE_ERASER_RADIUS = activeR;
+      Step4State.AREA_ERASER_RADIUS = activeR;
+
+      const menuOpen = Step4State.openPopover === 'eraser-menu';
+      const sizes = [
+        { id: 'small', strokeW: 2.2, label: '細い消しゴム' },
+        { id: 'medium', strokeW: 5.5, label: '標準消しゴム' },
+        { id: 'large', strokeW: 9.2, label: '太い消しゴム' },
+      ];
 
       host.innerHTML = `
-        <div class="m3-pill pointer-events-auto px-2 py-1.5 gap-1.5 flex-wrap justify-center" role="toolbar" aria-label="消しゴム設定">
-          <button type="button"
-                  class="step4-pill-chip ${mode === 'stroke' ? 'is-active' : ''}"
-                  data-step4-eraser-mode="stroke"
-                  title="なぞったストロークを1本丸ごと消去">
-            <span class="material-symbols-outlined" style="font-size: 18px;">ink_eraser</span>
-            <span>ストローク消しゴム</span>
-          </button>
+        <div class="v151-eraser-pill pointer-events-auto" role="toolbar" aria-label="消しゴム設定">
+          ${sizes.map((s) => `
+            <button type="button"
+                    class="v151-eraser-circle ${sizeKey === s.id ? 'is-active' : ''}"
+                    data-step4-eraser-size="${s.id}"
+                    title="${s.label}"
+                    aria-label="${s.label}">
+              <svg viewBox="0 0 28 28" width="26" height="26" fill="none" aria-hidden="true">
+                <path d="M6.5 19.5C9.5 13 15 9.5 21.5 9" stroke="#B6B6BE" stroke-width="${s.strokeW}" stroke-linecap="round"/>
+              </svg>
+            </button>
+          `).join('')}
 
           <button type="button"
-                  class="step4-pill-chip ${mode === 'point' ? 'is-active' : ''}"
-                  data-step4-eraser-mode="point"
-                  title="太めの範囲判定でなぞった部分を消去">
-            <span class="material-symbols-outlined" style="font-size: 18px;">blur_circular</span>
-            <span>範囲消しゴム</span>
-          </button>
-
-          <span class="w-px h-5 mx-0.5" style="background-color: var(--md-outline-variant);"></span>
-
-          <button type="button"
-                  id="btn-step4-clear-all-strokes"
-                  class="step4-pill-chip is-danger"
-                  title="このページの手書きをすべて消去（確認付き・Undo対応）">
-            <span class="material-symbols-outlined" style="font-size: 18px;">delete_sweep</span>
-            <span>このページの手書きを全消去</span>
+                  id="btn-step4-eraser-more"
+                  class="v151-eraser-circle ${menuOpen ? 'is-active' : ''}"
+                  title="消しゴム詳細設定・全消去"
+                  aria-label="消しゴム詳細設定">
+            <svg viewBox="0 0 26 26" width="24" height="24" fill="none" aria-hidden="true">
+              <rect x="4" y="3.5" width="12.5" height="16.5" rx="1" fill="#FFFFFF" stroke="#C83232" stroke-width="1.35"/>
+              <g transform="rotate(-45 16.5 17.5)">
+                <rect x="11" y="14.5" width="11" height="5.6" rx="1" fill="#C83232"/>
+                <rect x="11" y="14.5" width="3.8" height="5.6" rx="0.6" fill="#FFFFFF" stroke="#C83232" stroke-width="1.2"/>
+              </g>
+            </svg>
           </button>
         </div>
+        ${menuOpen ? `
+          <div class="v151-eraser-menu pointer-events-auto" role="menu">
+            <button type="button" class="v151-eraser-menu-btn" data-step4-eraser-mode="${mode === 'stroke' ? 'point' : 'stroke'}">
+              <span>${mode === 'stroke' ? 'ストローク消しゴム' : '範囲消しゴム'}</span>
+              <span class="text-xs font-bold" style="color:#C83232;">${mode === 'stroke' ? 'ストローク単位' : 'なぞった部分'}</span>
+            </button>
+            <button type="button" id="btn-step4-clear-all-strokes" class="v151-eraser-menu-btn" style="color:#C83232;">
+              <span>このページの手書きを全消去</span>
+              <span class="material-symbols-outlined" style="font-size:18px;">delete_sweep</span>
+            </button>
+          </div>
+        ` : ''}
       `;
+
+      host.querySelectorAll('[data-step4-eraser-size]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          AppState.editorUi.eraserSize = btn.dataset.step4EraserSize;
+          Step4State.openPopover = null;
+          saveState();
+          renderStep4Subbar();
+        });
+      });
+
+      host.querySelector('#btn-step4-eraser-more')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        Step4State.openPopover = Step4State.openPopover === 'eraser-menu' ? null : 'eraser-menu';
+        renderStep4Subbar();
+      });
 
       host.querySelectorAll('[data-step4-eraser-mode]').forEach((btn) => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           AppState.editorUi.eraserMode = btn.dataset.step4EraserMode;
+          Step4State.openPopover = null;
           saveState();
           renderStep4Subbar();
         });
@@ -4120,11 +4112,16 @@
 
       host.querySelector('#btn-step4-clear-all-strokes')?.addEventListener('click', (e) => {
         e.stopPropagation();
+        Step4State.openPopover = null;
         const page = getActiveEditorPage();
         if (!page || !page.strokes || page.strokes.length === 0) {
-          showSnackbar('このページに消去する手書きはありません', { duration: 1800 });
+          if (typeof v14ShowLiquidGlassAlert === 'function') {
+            v14ShowLiquidGlassAlert('消去する手書きはありません', 'このページには手書きストロークがありません。');
+          }
+          renderStep4Subbar();
           return;
         }
+        renderStep4Subbar();
         openClearStrokesConfirmModal();
       });
     }
@@ -4905,9 +4902,11 @@
     const STEP5_FONT_MAP = {
       'UDデジタル教科書体 ProN': '"UD Digi Kyokasho N-R", "UD デジタル 教科書体 N-R", "BIZ UDPGothic", "Noto Sans JP", sans-serif',
       'ゴシック': '"Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif',
-      '明朝': '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", serif',
-      '丸ゴシック': '"Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Noto Sans JP", sans-serif',
-      '等幅': 'ui-monospace, "SFMono-Regular", "BIZ UDGothic", Menlo, monospace',
+      '明朝': '"Noto Serif JP", "Yu Mincho", "Hiragino Mincho ProN", serif',
+      '丸ゴシック': '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Noto Sans JP", sans-serif',
+      '手書き風': '"Klee One", "UD Digi Kyokasho N-R", "Noto Sans JP", cursive, sans-serif',
+      '等幅': '"JetBrains Mono", ui-monospace, "SFMono-Regular", "BIZ UDGothic", Menlo, monospace',
+      'Sans-serif': 'system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif',
     };
 
     /** 文字色カラーピッカー用プリセットカラー */
@@ -5523,9 +5522,9 @@
       const zoom = AppState.editorUi.zoom || 1.0;
       const tool = AppState.editorUi.activeTool || 'view';
 
-      layer.style.width = `${baseW}px`;
-      layer.style.height = `${baseH}px`;
-      layer.style.transform = `scale(${zoom})`;
+      layer.style.width = `${Math.round(baseW * zoom)}px`;
+      layer.style.height = `${Math.round(baseH * zoom)}px`;
+      layer.style.transform = 'none';
       layer.style.setProperty('--editor-zoom', String(zoom));
 
       // 編集中テキストのフォーカス状態を維持する必要があるか確認
@@ -5542,6 +5541,7 @@
         const t = getSelectedTextObj();
         if (boxEl && t) {
           applyDomStylesToTextBox(boxEl, activeEl, t);
+          if (typeof window.v151SyncTextCallout === 'function') window.v151SyncTextCallout();
           return;
         }
       }
@@ -5555,10 +5555,11 @@
           const frame = document.createElement('div');
           frame.className = `step5-image-frame ${isSelected ? 'is-selected' : ''}`;
           frame.dataset.step5ImageId = imgObj.id;
-          frame.style.left = `${imgObj.x ?? 40}px`;
-          frame.style.top = `${imgObj.y ?? 40}px`;
-          frame.style.width = `${imgObj.width ?? 200}px`;
-          frame.style.height = `${imgObj.height ?? 150}px`;
+          frame.style.left = `${(imgObj.x ?? 40) * zoom}px`;
+          frame.style.top = `${(imgObj.y ?? 40) * zoom}px`;
+          frame.style.width = `${(imgObj.width ?? 200) * zoom}px`;
+          frame.style.height = `${(imgObj.height ?? 150) * zoom}px`;
+          frame.style.transform = imgObj.rotation ? `rotate(${imgObj.rotation}deg)` : '';
 
           frame.addEventListener('pointerdown', (e) => {
             if (e.target.closest('.step5-handle') || e.target.closest('.step5-obj-delete-fab')) return;
@@ -5602,21 +5603,23 @@
         });
       }
 
-      // 2. テキストボックス（文字モード時はクリック選択＋赤い破線枠＋8つの白い丸ハンドル＋ライブ編集）
-      if (tool === 'text') {
-        (page.texts || []).forEach((t) => {
-          const isSelected = Step5State.selectedTextId === t.id;
-          const box = document.createElement('div');
-          box.className = `step5-textbox ${isSelected ? 'is-selected' : ''}`;
-          box.dataset.step5Textbox = t.id;
+      // 2. テキストボックス（全ツールでネイティブ倍率の鮮明なベクター文字を表示、textモード時のみ編集可能）
+      (page.texts || []).forEach((t) => {
+        const isSelected = tool === 'text' && Step5State.selectedTextId === t.id;
+        const box = document.createElement('div');
+        box.className = `step5-textbox ${isSelected ? 'is-selected' : 'is-readonly'}`;
+        box.dataset.step5Textbox = t.id;
 
-          if (!isSelected) {
-            // 非選択テキストはクリックで選択・編集に入るための透明ヒット領域
-            box.style.left = `${t.x || 40}px`;
-            box.style.top = `${t.y || 40}px`;
-            box.style.width = `${t.width || 220}px`;
-            box.style.height = `${t.height || 80}px`;
+        if (!isSelected) {
+          const roEl = document.createElement('div');
+          roEl.className = 'step5-textbox-editor';
+          roEl.style.pointerEvents = 'none';
+          roEl.innerText = t.content || '';
+          applyDomStylesToTextBox(box, roEl, t);
+          if (tool === 'text') {
+            box.classList.remove('is-readonly');
             box.style.cursor = 'text';
+            box.style.pointerEvents = 'auto';
             box.addEventListener('pointerdown', (e) => {
               e.stopPropagation();
               Step5State.selectedTextId = t.id;
@@ -5626,87 +5629,90 @@
               renderStep5Toolbars();
               focusSelectedTextEditor(true);
             });
-            layer.appendChild(box);
-            return;
+          } else {
+            box.style.pointerEvents = 'none';
           }
+          box.appendChild(roEl);
+          layer.appendChild(box);
+          return;
+        }
 
-          // 選択中テキストボックス：赤い破線枠＋編集エリア＋4辺移動ゾーン＋8つの白い丸リサイズハンドル
-          const editorEl = document.createElement('div');
-          editorEl.className = 'step5-textbox-editor';
-          editorEl.contentEditable = 'true';
-          editorEl.spellcheck = false;
-          editorEl.dataset.step5TextEditor = t.id;
-          editorEl.dataset.placeholder = 'テキストを入力...';
-          editorEl.innerText = t.content || '';
+        // 選択中テキストボックス：赤い破線枠＋編集エリア＋4辺移動ゾーン＋8つの白い丸リサイズハンドル
+        const editorEl = document.createElement('div');
+        editorEl.className = 'step5-textbox-editor';
+        editorEl.contentEditable = 'true';
+        editorEl.spellcheck = false;
+        editorEl.dataset.step5TextEditor = t.id;
+        editorEl.dataset.placeholder = 'テキストを入力...';
+        editorEl.innerText = t.content || '';
 
-          applyDomStylesToTextBox(box, editorEl, t);
+        applyDomStylesToTextBox(box, editorEl, t);
 
-          editorEl.addEventListener('pointerdown', (e) => {
-            e.stopPropagation();
-          });
+        editorEl.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+        });
 
-          editorEl.addEventListener('focus', () => {
-            const p = getActiveEditorPage();
-            Step5State.textEditPreSnapshot = p ? deepClone(p) : null;
-          });
+        editorEl.addEventListener('focus', () => {
+          const p = getActiveEditorPage();
+          Step5State.textEditPreSnapshot = p ? deepClone(p) : null;
+        });
 
-          editorEl.addEventListener('input', () => {
-            t.content = editorEl.innerText;
-            const note = getActiveEditorNote();
-            if (note) note.updatedAt = formatNowTimestamp(new Date()).updatedAt;
-            saveState();
-          });
+        editorEl.addEventListener('input', () => {
+          t.content = editorEl.innerText;
+          const note = getActiveEditorNote();
+          if (note) note.updatedAt = formatNowTimestamp(new Date()).updatedAt;
+          saveState();
+        });
 
-          editorEl.addEventListener('blur', () => {
-            if (Step5State.textEditPreSnapshot) {
-              const prevTxt = (Step5State.textEditPreSnapshot.texts || []).find((x) => x.id === t.id);
-              if (prevTxt && prevTxt.content !== t.content) {
-                pushEditorUndoSnapshot(Step5State.textEditPreSnapshot);
-              }
-              Step5State.textEditPreSnapshot = null;
+        editorEl.addEventListener('blur', () => {
+          if (Step5State.textEditPreSnapshot) {
+            const prevTxt = (Step5State.textEditPreSnapshot.texts || []).find((x) => x.id === t.id);
+            if (prevTxt && prevTxt.content !== t.content) {
+              pushEditorUndoSnapshot(Step5State.textEditPreSnapshot);
             }
-          });
+            Step5State.textEditPreSnapshot = null;
+          }
+        });
 
-          box.appendChild(editorEl);
+        box.appendChild(editorEl);
 
-          // 枠ドラッグ移動用の4辺ゾーン＋上部ドラッグピル
-          ['top', 'bottom', 'left', 'right'].forEach((edge) => {
-            const edgeEl = document.createElement('div');
-            edgeEl.className = `step5-drag-edge step5-drag-edge-${edge}`;
-            edgeEl.title = 'ドラッグして移動';
-            edgeEl.addEventListener('pointerdown', (e) => {
-              e.stopPropagation();
-              startObjectTransform(e, 'text', 'move', t, null);
-            });
-            box.appendChild(edgeEl);
-          });
-
-          const dragPill = document.createElement('div');
-          dragPill.className = 'step5-drag-pill';
-          dragPill.title = 'ドラッグしてテキストボックスを移動';
-          dragPill.innerHTML = '<span class="material-symbols-outlined" style="font-size: 13px;">open_with</span>移動';
-          dragPill.addEventListener('pointerdown', (e) => {
+        // 枠ドラッグ移動用の4辺ゾーン＋上部ドラッグピル
+        ['top', 'bottom', 'left', 'right'].forEach((edge) => {
+          const edgeEl = document.createElement('div');
+          edgeEl.className = `step5-drag-edge step5-drag-edge-${edge}`;
+          edgeEl.title = 'ドラッグして移動';
+          edgeEl.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
             startObjectTransform(e, 'text', 'move', t, null);
           });
-          box.appendChild(dragPill);
-
-          // 8つの白い丸リサイズハンドル（四隅＋各辺中央）
-          ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].forEach((dir) => {
-            const h = document.createElement('div');
-            h.className = 'step5-handle';
-            h.dataset.handle = dir;
-            h.title = 'ドラッグしてサイズ変更';
-            h.addEventListener('pointerdown', (e) => {
-              e.stopPropagation();
-              startObjectTransform(e, 'text', 'resize', t, dir);
-            });
-            box.appendChild(h);
-          });
-
-          layer.appendChild(box);
+          box.appendChild(edgeEl);
         });
-      }
+
+        const dragPill = document.createElement('div');
+        dragPill.className = 'step5-drag-pill';
+        dragPill.title = 'ドラッグしてテキストボックスを移動';
+        dragPill.innerHTML = '<span class="material-symbols-outlined" style="font-size: 13px;">open_with</span>移動';
+        dragPill.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          startObjectTransform(e, 'text', 'move', t, null);
+        });
+        box.appendChild(dragPill);
+
+        // 8つの白い丸リサイズハンドル（四隅＋各辺中央）
+        ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].forEach((dir) => {
+          const h = document.createElement('div');
+          h.className = 'step5-handle';
+          h.dataset.handle = dir;
+          h.title = 'ドラッグしてサイズ変更';
+          h.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            startObjectTransform(e, 'text', 'resize', t, dir);
+          });
+          box.appendChild(h);
+        });
+
+        layer.appendChild(box);
+      });
 
       // 3. 音声メモチップ（全モードで再生・操作可能）
       (page.audios || []).forEach((audioObj) => {
@@ -5714,8 +5720,8 @@
         const chip = document.createElement('div');
         chip.className = 'step5-audio-chip';
         chip.dataset.step5AudioId = audioObj.id;
-        chip.style.left = `${audioObj.x || 48}px`;
-        chip.style.top = `${audioObj.y || 48}px`;
+        chip.style.left = `${(audioObj.x || 48) * zoom}px`;
+        chip.style.top = `${(audioObj.y || 48) * zoom}px`;
 
         const durStr = formatAudioDuration(audioObj.duration || 0);
         const progressPct = isPlaying && Step5State.simPlayDuration > 0
@@ -5767,23 +5773,40 @@
 
         layer.appendChild(chip);
       });
+
+      // 4. [v15.1.0] 選ぶモード統合選択枠＆コールアウト位置同期
+      if (typeof window.v151RenderSelectionOverlayUI === 'function') window.v151RenderSelectionOverlayUI();
+      if (typeof window.v151SyncTextCallout === 'function') window.v151SyncTextCallout();
     }
 
     /**
-     * テキストボックス DOM に最新の位置・サイズ・書式スタイルを適用
+     * テキストボックス DOM に最新の位置・サイズ・書式スタイルを適用（ズーム倍率をネイティブ反映）
      */
     function applyDomStylesToTextBox(boxEl, editorEl, t) {
+      const zoom = AppState.editorUi.zoom || 1.0;
       const boxStyle = getNormalizedBoxStyle(t);
       boxEl.classList.remove('box-transparent', 'box-bordered', 'box-sticky');
       boxEl.classList.add(`box-${boxStyle}`);
 
-      boxEl.style.left = `${t.x || 40}px`;
-      boxEl.style.top = `${t.y || 40}px`;
-      boxEl.style.width = `${t.width || 220}px`;
-      boxEl.style.height = `${t.height || 84}px`;
+      boxEl.style.left = `${(t.x || 40) * zoom}px`;
+      boxEl.style.top = `${(t.y || 40) * zoom}px`;
+      boxEl.style.width = `${(t.width || 220) * zoom}px`;
+      boxEl.style.height = `${(t.height || 84) * zoom}px`;
+      boxEl.style.transform = t.rotation ? `rotate(${t.rotation}deg)` : '';
+
+      if (boxStyle === 'sticky') {
+        boxEl.style.backgroundColor = t.textBgColor || t.bgColor || '#FFF59D';
+      } else if (t.textBgColor && t.textBgColor !== 'transparent') {
+        boxEl.style.backgroundColor = t.textBgColor;
+      } else if (boxStyle === 'bordered') {
+        boxEl.style.backgroundColor = '#FFFFFF';
+      } else {
+        boxEl.style.backgroundColor = 'transparent';
+      }
 
       editorEl.style.fontFamily = resolveStep5FontFamily(t.fontFamily);
-      editorEl.style.fontSize = `${Math.max(8, Number(t.fontSize) || 16)}px`;
+      editorEl.style.fontSize = `${(Math.max(8, Number(t.fontSize) || 16) * zoom).toFixed(2)}px`;
+      editorEl.style.padding = `${(8 * zoom).toFixed(1)}px ${(10 * zoom).toFixed(1)}px`;
       editorEl.style.color = t.color || '#1C1B1F';
       editorEl.style.fontWeight = t.bold ? '700' : '400';
       editorEl.style.fontStyle = t.italic ? 'italic' : 'normal';
@@ -5879,16 +5902,17 @@
       } else if (op.kind === 'text') {
         const boxEl = document.querySelector(`[data-step5-textbox="${t.id}"]`);
         if (boxEl) {
-          boxEl.style.left = `${t.x}px`;
-          boxEl.style.top = `${t.y}px`;
-          boxEl.style.width = `${t.width}px`;
-          boxEl.style.height = `${t.height}px`;
+          boxEl.style.left = `${t.x * zoom}px`;
+          boxEl.style.top = `${t.y * zoom}px`;
+          boxEl.style.width = `${t.width * zoom}px`;
+          boxEl.style.height = `${t.height * zoom}px`;
         }
+        if (typeof window.v151PositionTextCallout === 'function') window.v151PositionTextCallout();
       } else if (op.kind === 'audio') {
         const chipEl = document.querySelector(`[data-step5-audio-id="${t.id}"]`);
         if (chipEl) {
-          chipEl.style.left = `${t.x}px`;
-          chipEl.style.top = `${t.y}px`;
+          chipEl.style.left = `${t.x * zoom}px`;
+          chipEl.style.top = `${t.y * zoom}px`;
         }
       }
     }
@@ -6485,11 +6509,14 @@
           ctx.lineWidth = 1;
           ctx.strokeRect(tx, ty, tw, th);
         } else if (boxStyle === 'bordered') {
-          ctx.fillStyle = '#FFFFFF';
+          ctx.fillStyle = t.textBgColor || '#FFFFFF';
           ctx.fillRect(tx, ty, tw, th);
           ctx.strokeStyle = '#49454F';
           ctx.lineWidth = 1.5;
           ctx.strokeRect(tx, ty, tw, th);
+        } else if (t.textBgColor && t.textBgColor !== 'transparent') {
+          ctx.fillStyle = t.textBgColor;
+          ctx.fillRect(tx, ty, tw, th);
         }
 
         const fontSize = Math.max(10, Number(t.fontSize) || 16);
@@ -7144,25 +7171,44 @@
       document.getElementById('step6-send-modal')?.classList.add('hidden');
       showStep6WaitOverlay('印刷用ページを準備中...');
       try {
-        const scale = AppState.systemOptions.exportHighResolutionImage ? 2.0 : 1.5;
+        const scale = AppState.systemOptions.exportHighResolutionImage ? 2.5 : 1.75;
         const canvas = await renderCompositePageToCanvas(page, scale);
         const printImg = document.getElementById('step6-print-img');
         const printSheet = document.getElementById('step6-print-sheet');
         if (printImg && printSheet) {
-          printImg.src = canvas.toDataURL('image/png');
+          await new Promise((resolve) => {
+            let done = false;
+            const finish = () => { if (!done) { done = true; resolve(); } };
+            printImg.onload = finish;
+            printImg.onerror = finish;
+            printImg.src = canvas.toDataURL('image/png');
+            if (typeof printImg.decode === 'function') {
+              printImg.decode().then(finish).catch(() => {});
+            }
+            setTimeout(finish, 600);
+          });
           printSheet.classList.remove('hidden');
           hideStep6WaitOverlay();
-          setTimeout(() => {
-            window.print();
+          const cleanup = () => {
+            window.removeEventListener('afterprint', cleanup);
             printSheet.classList.add('hidden');
-          }, 120);
+          };
+          window.addEventListener('afterprint', cleanup);
+          requestAnimationFrame(() => {
+            setTimeout(() => {
+              window.print();
+              setTimeout(cleanup, 12000);
+            }, 80);
+          });
         } else {
           hideStep6WaitOverlay();
         }
       } catch (err) {
         console.error('[Step 6 Print Error]', err);
         hideStep6WaitOverlay();
-        showSnackbar('印刷準備に失敗しました');
+        if (typeof v14ShowLiquidGlassAlert === 'function') {
+          v14ShowLiquidGlassAlert('印刷準備に失敗しました', 'ページの画像化中にエラーが発生しました。');
+        }
       }
     }
 

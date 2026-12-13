@@ -233,9 +233,16 @@
         const L = v4EnsureLayers(page);
         const src = V4.sw ? V4.sw.orig : page;
         (src.texts || []).forEach((t) => {
-          if (L[v4LayerOf(t)].locked) {
-            layer.querySelectorAll(`[data-step5-textbox="${CSS.escape(t.id)}"]`).forEach((el) => { el.style.display = 'none'; });
-          }
+          const lay = L[v4LayerOf(t)];
+          layer.querySelectorAll(`[data-step5-textbox="${CSS.escape(t.id)}"]`).forEach((el) => {
+            if (lay && typeof lay.opacity === 'number' && lay.opacity < 1) {
+              el.style.opacity = String(lay.opacity);
+            }
+            if (lay && lay.locked) {
+              el.classList.add('is-readonly');
+              el.style.pointerEvents = 'none';
+            }
+          });
         });
         (src.images || []).forEach((im) => {
           if (L[v4LayerOf(im)].locked) {
@@ -1682,7 +1689,10 @@
           if (it) {
             v5ToggleHomeMenu(false);
             const k = it.dataset.v5Home;
-            if (k === 'blank') createNewNote();
+            if (k === 'blank') {
+              if (typeof window.v151OpenNewNoteModal === 'function') window.v151OpenNewNoteModal();
+              else createNewNote();
+            }
             else if (k === 'pdf') document.getElementById('v5-note-pdf-input')?.click();
             else if (k === 'image') document.getElementById('v5-note-image-input')?.click();
             return;
@@ -1777,21 +1787,30 @@
     function v6TargetRasterScale(page, zoom) {
       const { width: baseW, height: baseH } = getPageLogicalSize(page || {});
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const maxDim = 2200; // iPad Safari でのメモリスパイク防止上限
+      const maxDim = 2800; // 高倍率ズーム時も鮮明に保つ上限
       const maxScale = maxDim / Math.max(baseW, baseH);
-      // 1x〜2x の範囲でくっきり描画し、最大 2200px で頭打ち
-      return Math.max(1, Math.min(maxScale, dpr * Math.min(Math.max(zoom || 1, 1), 2.0)));
+      return Math.max(1, Math.min(maxScale, dpr * Math.min(Math.max(zoom || 1, 1), 2.5)));
     }
 
     function v6ApplyStageZoomCss(page, zoom) {
       const stage = document.getElementById('editor-paper-stage');
       if (!page || !stage) return;
       const { width: baseW, height: baseH } = getPageLogicalSize(page);
-      stage.style.width = `${Math.round(baseW * zoom)}px`;
-      stage.style.height = `${Math.round(baseH * zoom)}px`;
+      const wPx = Math.round(baseW * zoom);
+      const hPx = Math.round(baseH * zoom);
+      stage.style.width = `${wPx}px`;
+      stage.style.height = `${hPx}px`;
 
       const objLayer = document.getElementById('editor-objects-layer');
-      if (objLayer) objLayer.style.transform = `scale(${zoom})`;
+      if (objLayer) {
+        objLayer.style.width = `${wPx}px`;
+        objLayer.style.height = `${hPx}px`;
+        objLayer.style.transform = 'none';
+        objLayer.style.setProperty('--editor-zoom', String(zoom));
+        if (typeof window.v151RescaleObjectsLayerDom === 'function') {
+          window.v151RescaleObjectsLayerDom(zoom);
+        }
+      }
       const focusLayer = document.getElementById('step6-detail-focus-layer');
       if (focusLayer) focusLayer.style.transform = `scale(${zoom})`;
 
@@ -1884,6 +1903,7 @@
       if (!vp || !stage || !page) return;
 
       if (!V6.zoomSession) {
+        stage.style.transformOrigin = '0 0';
         const z0 = AppState.editorUi.zoom || 1;
         const r0 = stage.getBoundingClientRect();
         V6.zoomSession = {
@@ -1911,6 +1931,7 @@
       V6.isZooming = true;
       AppState.editorUi.zoom = z1;
 
+      stage.style.transformOrigin = '0 0';
       stage.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${(z1 / S.zBase).toFixed(5)})`;
 
       const pctText = `${Math.round(z1 * 100)}%`;
@@ -1942,6 +1963,7 @@
       const wantLeft = S && vp ? (S.left0 - (vp.scrollLeft - S.sl0) + S.tx) : null;
       const wantTop = S && vp ? (S.top0 - (vp.scrollTop - S.st0) + S.ty) : null;
 
+      stage.style.transformOrigin = '0 0';
       stage.style.transform = '';
       stage.style.willChange = '';
       v6ApplyStageZoomCss(page, z1);
@@ -1958,6 +1980,8 @@
       } else {
         try { syncStep6AssistVisuals(); } catch (_) { /* noop */ }
       }
+      if (typeof window.v151SyncTextCallout === 'function') window.v151SyncTextCallout();
+      if (typeof window.v151PositionSelectCallout === 'function') window.v151PositionSelectCallout();
     }
 
     v5CommitZoom = function () {
@@ -2143,10 +2167,12 @@
             <span class="w-12"></span>
           </div>
           ${isSend ? `
-            <button type="button" class="step6-menu-list-item" data-v6-rsub="png"><span class="material-symbols-outlined" style="font-size:20px;color:var(--md-on-surface-variant);">collections</span><span class="flex-1">画像に変換してアルバムに保存</span></button>
-            <button type="button" class="step6-menu-list-item" data-v6-rsub="pdf"><span class="material-symbols-outlined" style="font-size:20px;color:var(--md-on-surface-variant);">picture_as_pdf</span><span class="flex-1">全ページをPDFで保存</span></button>
+            <button type="button" class="step6-menu-list-item" data-v6-rsub="native-share"><span class="material-symbols-outlined" style="font-size:20px;color:var(--md-on-surface-variant);">ios_share</span><span class="flex-1">共有シートで送る</span></button>
+            <button type="button" class="step6-menu-list-item" data-v6-rsub="mail"><span class="material-symbols-outlined" style="font-size:20px;color:var(--md-on-surface-variant);">mail</span><span class="flex-1">メールで送信</span></button>
             <button type="button" class="step6-menu-list-item" data-v6-rsub="print"><span class="material-symbols-outlined" style="font-size:20px;color:var(--md-on-surface-variant);">print</span><span class="flex-1">プリンターで印刷する</span></button>
-            <button type="button" class="step6-menu-list-item" data-v6-rsub="send-dialog"><span class="material-symbols-outlined" style="font-size:20px;color:var(--md-on-surface-variant);">ios_share</span><span class="flex-1">メール・共有・その他書き出し</span></button>
+            <button type="button" class="step6-menu-list-item" data-v6-rsub="pdf"><span class="material-symbols-outlined" style="font-size:20px;color:var(--md-on-surface-variant);">picture_as_pdf</span><span class="flex-1">全ページをPDFで保存</span></button>
+            <button type="button" class="step6-menu-list-item" data-v6-rsub="png"><span class="material-symbols-outlined" style="font-size:20px;color:var(--md-on-surface-variant);">collections</span><span class="flex-1">画像に変換して保存</span></button>
+            <button type="button" class="step6-menu-list-item" data-v6-rsub="send-dialog"><span class="material-symbols-outlined" style="font-size:20px;color:var(--md-on-surface-variant);">more_horiz</span><span class="flex-1">その他の書出しオプション</span></button>
           ` : `
             <button type="button" class="step6-menu-list-item" data-v6-rsub="paper-modal"><span class="material-symbols-outlined" style="font-size:20px;color:var(--md-on-surface-variant);">description</span><span class="flex-1">用紙の変更</span></button>
             <button type="button" class="step6-menu-list-item" data-v6-rsub="paper-modal"><span class="material-symbols-outlined" style="font-size:20px;color:var(--md-on-surface-variant);">aspect_ratio</span><span class="flex-1">用紙サイズの変更</span></button>
@@ -2169,10 +2195,13 @@
         e.stopPropagation();
         const act = sub.dataset.v6Rsub;
         dd.classList.add('hidden');
+        if (typeof EditorRuntime !== 'undefined') EditorRuntime.rightMenuOpen = false;
         v6ShowRightMain();
         if (act === 'png') executeStep6CompositePngDownload();
         else if (act === 'pdf') v4ExportAllPagesPdf();
         else if (act === 'print') executeStep6PrintCurrentPage();
+        else if (act === 'native-share') document.getElementById('btn-send-native-share')?.click();
+        else if (act === 'mail') document.getElementById('btn-send-mail')?.click();
         else if (act === 'send-dialog') openStep6SendModal();
         else if (act === 'paper-modal') openEditorPaperSettingsModal();
         else if (act === 'add-cover') {
@@ -2359,7 +2388,10 @@
             v6ToggleBrandMenu(false);
             const k = bi.dataset.v6Brand;
             if (k === 'customize') openStep6CustomizeModal();
-            else if (k === 'account') openStep6AboutModal();
+            else if (k === 'account') {
+              if (typeof window.v151OpenAccountModal === 'function') window.v151OpenAccountModal();
+              else openStep6AboutModal();
+            }
             else if (k === 'copyright') v14ShowLiquidGlassAlert('著作権情報', 'AmiMoji ClassRoom — Material 3 Edition\nクラウド対応・学習支援デジタルノートアプリ');
             else if (k === 'supportlog') window.v16ExportSupportLog?.();
             else if (k === 'logout') document.getElementById('step6-logout-modal')?.classList.remove('hidden');
@@ -2692,10 +2724,11 @@
       // DOM の操作枠（8ハンドル付きフレーム）を直接移動・リサイズして DOM 再生成をゼロにする
       const frame = document.querySelector(`[data-step5-image-id="${CSS.escape(imgObj.id)}"]`);
       if (frame) {
-        frame.style.left = `${imgObj.x ?? 40}px`;
-        frame.style.top = `${imgObj.y ?? 40}px`;
-        frame.style.width = `${imgObj.width ?? 200}px`;
-        frame.style.height = `${imgObj.height ?? 150}px`;
+        const z = AppState.editorUi.zoom || 1.0;
+        frame.style.left = `${(imgObj.x ?? 40) * z}px`;
+        frame.style.top = `${(imgObj.y ?? 40) * z}px`;
+        frame.style.width = `${(imgObj.width ?? 200) * z}px`;
+        frame.style.height = `${(imgObj.height ?? 150) * z}px`;
       }
       if (V8.dragRaf) return;
       V8.dragRaf = requestAnimationFrame(() => {
@@ -3850,14 +3883,22 @@
        ========================================================================= */
     const V14_DEFAULT_SLOTS = ['undo', 'redo', 'menu', 'fullscreen'];
     const V14_SLOTS_DEF = [
-      { id: 'undo',        label: '取り消し',       shortLabel: '取り消し',   icon: 'undo',         selector: '#btn-editor-undo' },
-      { id: 'redo',        label: '取り消しを戻す', shortLabel: 'やり直し',   icon: 'redo',         selector: '#btn-editor-redo' },
-      { id: 'menu',        label: 'メニュー',       shortLabel: 'メニュー',   icon: 'menu',         selector: '[data-v14-slot="menu"]', required: true },
-      { id: 'fullscreen',  label: '全画面表示',     shortLabel: '全画面',     icon: 'open_in_full', selector: '#btn-editor-fullscreen' },
-      { id: 'layers',      label: 'レイヤー',       shortLabel: 'レイヤー',   icon: 'layers',       selector: '#btn-editor-layers' },
-      { id: 'pencil-only', label: 'Pencilのみ描画', shortLabel: 'Pencilのみ', icon: 'stylus_note',  selector: '#btn-editor-pencil-only' },
-      { id: 'search',      label: 'ノート内検索',   shortLabel: '検索',       icon: 'search',       dynamic: true, onClick: () => handleStep6RightMenuAction('note-search') },
-      { id: 'paper',       label: 'ページ設定',     shortLabel: '用紙',       icon: 'description',  dynamic: true, onClick: () => openEditorPaperSettingsModal() },
+      { id: 'undo',        label: '取り消し',               shortLabel: '取り消し',   icon: 'undo',         selector: '#btn-editor-undo' },
+      { id: 'redo',        label: '取り消しを戻す',         shortLabel: 'やり直し',   icon: 'redo',         selector: '#btn-editor-redo' },
+      { id: 'undo-redo',   label: '取り消し / やり直し',    shortLabel: '履歴',       icon: 'history',      dynamic: true, onClick: (e) => (e?.shiftKey ? (typeof redoEditor === 'function' && redoEditor()) : (typeof undoEditor === 'function' && undoEditor())) },
+      { id: 'send',        label: '送る',                   shortLabel: '送る',       icon: 'ios_share',    dynamic: true, onClick: () => typeof openStep6SendModal === 'function' && openStep6SendModal() },
+      { id: 'share',       label: '共有',                   shortLabel: '共有',       icon: 'group_add',    dynamic: true, onClick: () => typeof handleStep6RightMenuAction === 'function' && handleStep6RightMenuAction('share-note') },
+      { id: 'fullscreen',  label: '全画面表示',             shortLabel: '全画面',     icon: 'open_in_full', selector: '#btn-editor-fullscreen' },
+      { id: 'fit-page',    label: 'ページ全体を表示',       shortLabel: '全体',       icon: 'fit_screen',   dynamic: true, onClick: () => typeof fitEditorPaperToViewport === 'function' && fitEditorPaperToViewport('height') },
+      { id: 'fit-width',   label: 'ページの幅を合わせる',   shortLabel: '幅合わせ',   icon: 'width_full',   dynamic: true, onClick: () => typeof fitEditorPaperToViewport === 'function' && fitEditorPaperToViewport('width') },
+      { id: 'mail',        label: 'メールで送信',           shortLabel: 'メール',     icon: 'mail',         dynamic: true, onClick: () => document.getElementById('btn-send-mail')?.click() },
+      { id: 'print',       label: '印刷',                   shortLabel: '印刷',       icon: 'print',        dynamic: true, onClick: () => typeof executeStep6PrintCurrentPage === 'function' && executeStep6PrintCurrentPage() },
+      { id: 'menu',        label: 'メニュー',               shortLabel: 'メニュー',   icon: 'menu',         selector: '[data-v14-slot="menu"]', required: true },
+      { id: 'layers',      label: 'レイヤー',               shortLabel: 'レイヤー',   icon: 'layers',       selector: '#btn-editor-layers' },
+      { id: 'pencil-only', label: 'Pencilのみ描画',         shortLabel: 'Pencilのみ', icon: 'stylus_note',  selector: '#btn-editor-pencil-only' },
+      { id: 'search',      label: 'ノート内検索',           shortLabel: '検索',       icon: 'search',       dynamic: true, onClick: () => typeof handleStep6RightMenuAction === 'function' && handleStep6RightMenuAction('note-search') },
+      { id: 'paper',       label: 'ページ設定',             shortLabel: '用紙',       icon: 'description',  dynamic: true, onClick: () => typeof openEditorPaperSettingsModal === 'function' && openEditorPaperSettingsModal() },
+      { id: 'camera',      label: 'カメラで撮影',           shortLabel: 'カメラ',     icon: 'photo_camera', dynamic: true, onClick: () => typeof v4OpenCamera === 'function' && v4OpenCamera() },
     ];
 
     let _v14AlertActionCb = null;
@@ -3889,10 +3930,10 @@
     function v14GetRightSlots() {
       const validIds = new Set(V14_SLOTS_DEF.map((s) => s.id));
       const raw = Array.isArray(AppState.editorUi?.rightToolbarSlots) ? AppState.editorUi.rightToolbarSlots : null;
-      let list = raw ? raw.filter((id, idx) => validIds.has(id) && raw.indexOf(id) === idx).slice(0, 4) : [];
+      let list = raw ? raw.filter((id, idx) => validIds.has(id) && raw.indexOf(id) === idx).slice(0, 6) : [];
       if (!list.length) list = [...V14_DEFAULT_SLOTS];
       if (!list.includes('menu')) {
-        if (list.length >= 4) list[list.length - 1] = 'menu';
+        if (list.length >= 6) list[list.length - 1] = 'menu';
         else list.push('menu');
       }
       AppState.editorUi.rightToolbarSlots = list;
@@ -4023,25 +4064,30 @@
       });
     }
 
+    let _v151PickDraft = null;
+
     function v14RenderCustomizePicker() {
       const list = document.getElementById('v14-cust-picker-list');
       if (!list) return;
-      const slots = v14GetRightSlots();
+      const slots = Array.isArray(_v151PickDraft) ? _v151PickDraft : v14GetRightSlots();
       list.innerHTML = '';
       V14_SLOTS_DEF.forEach((def) => {
         const selected = slots.includes(def.id);
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `v14-cust-pick-row${selected ? ' is-selected' : ''}`;
+        btn.className = `v151-cust-pick-card${selected ? ' is-selected' : ''}`;
         btn.dataset.pickSlot = def.id;
         btn.innerHTML = `
-          <span class="material-symbols-rounded v14-cust-pick-check">${selected ? 'check_circle' : 'radio_button_unchecked'}</span>
-          <span class="material-symbols-rounded" style="font-size:20px;color:#4A4A52;">${def.icon}</span>
-          <span class="flex-1">${def.label}</span>
+          <span class="v151-pick-circle">${selected ? '<span class="material-symbols-rounded" style="font-size:14px;">check</span>' : ''}</span>
+          <span class="v151-pick-ico">
+            <span class="material-symbols-rounded" style="font-size:20px;">${def.icon}</span>
+            <small>${def.shortLabel}</small>
+          </span>
+          <span class="flex-1 truncate">${def.label}</span>
           ${def.required ? '<span class="v14-cust-pick-badge">必須</span>' : ''}
         `;
         btn.addEventListener('click', () => {
-          const cur = v14GetRightSlots();
+          const cur = Array.isArray(_v151PickDraft) ? [..._v151PickDraft] : [...v14GetRightSlots()];
           const has = cur.includes(def.id);
           if (has) {
             if (def.required) {
@@ -4049,18 +4095,15 @@
               return;
             }
             if (cur.length <= 1) return;
-            AppState.editorUi.rightToolbarSlots = cur.filter((x) => x !== def.id);
+            _v151PickDraft = cur.filter((x) => x !== def.id);
           } else {
-            if (cur.length >= 4) {
-              v14ShowLiquidGlassAlert('最大4枠までです', '別のボタンを追加するには、現在選択中の項目を1つタップして外してください。');
+            if (cur.length >= 6) {
+              v14ShowLiquidGlassAlert('最大6枠までです', '別のボタンを追加するには、現在選択中の項目を1つタップして外してください。');
               return;
             }
-            AppState.editorUi.rightToolbarSlots = [...cur, def.id];
+            _v151PickDraft = [...cur, def.id];
           }
-          saveState();
-          v14ApplyRightToolbarSlots();
           v14RenderCustomizePicker();
-          v14RenderCustomizeSlots();
         });
         list.appendChild(btn);
       });
@@ -4069,6 +4112,9 @@
     function v14OpenToolbarCustomizeModal() {
       const modal = document.getElementById('v14-toolbar-customize-modal');
       if (!modal) return;
+      _v151PickDraft = null;
+      document.getElementById('v151-cust-head-main')?.classList.remove('hidden');
+      document.getElementById('v151-cust-head-picker')?.classList.add('hidden');
       document.getElementById('v14-cust-main')?.classList.remove('hidden');
       document.getElementById('v14-cust-picker')?.classList.add('hidden');
       v14RenderCustomizeSlots();
@@ -4151,19 +4197,50 @@
 
         // 4. 新「カスタマイズ」モーダルのイベント
         const custModal = document.getElementById('v14-toolbar-customize-modal');
-        document.getElementById('v14-cust-close')?.addEventListener('click', () => custModal?.classList.add('hidden'));
-        custModal?.addEventListener('click', (e) => { if (e.target === custModal) custModal.classList.add('hidden'); });
+        const showMainView = () => {
+          document.getElementById('v151-cust-head-picker')?.classList.add('hidden');
+          document.getElementById('v151-cust-head-main')?.classList.remove('hidden');
+          document.getElementById('v14-cust-picker')?.classList.add('hidden');
+          document.getElementById('v14-cust-main')?.classList.remove('hidden');
+          v14RenderCustomizeSlots();
+        };
+        document.getElementById('v14-cust-close')?.addEventListener('click', () => {
+          _v151PickDraft = null;
+          custModal?.classList.add('hidden');
+        });
+        custModal?.addEventListener('click', (e) => {
+          if (e.target === custModal) {
+            _v151PickDraft = null;
+            custModal.classList.add('hidden');
+          }
+        });
         document.getElementById('v14-cust-open-picker')?.addEventListener('click', () => {
+          _v151PickDraft = [...v14GetRightSlots()];
+          document.getElementById('v151-cust-head-main')?.classList.add('hidden');
+          document.getElementById('v151-cust-head-picker')?.classList.remove('hidden');
           document.getElementById('v14-cust-main')?.classList.add('hidden');
           document.getElementById('v14-cust-picker')?.classList.remove('hidden');
           v14RenderCustomizePicker();
         });
+        document.getElementById('v151-cust-pick-cancel')?.addEventListener('click', () => {
+          _v151PickDraft = null;
+          showMainView();
+        });
         document.getElementById('v14-cust-picker-back')?.addEventListener('click', () => {
-          document.getElementById('v14-cust-picker')?.classList.add('hidden');
-          document.getElementById('v14-cust-main')?.classList.remove('hidden');
-          v14RenderCustomizeSlots();
+          _v151PickDraft = null;
+          showMainView();
+        });
+        document.getElementById('v151-cust-pick-done')?.addEventListener('click', () => {
+          if (Array.isArray(_v151PickDraft) && _v151PickDraft.length > 0) {
+            AppState.editorUi.rightToolbarSlots = [..._v151PickDraft];
+            saveState();
+            v14ApplyRightToolbarSlots();
+          }
+          _v151PickDraft = null;
+          showMainView();
         });
         document.getElementById('v14-cust-reset')?.addEventListener('click', () => {
+          _v151PickDraft = null;
           AppState.editorUi.rightToolbarSlots = [...V14_DEFAULT_SLOTS];
           saveState();
           v14ApplyRightToolbarSlots();
@@ -5066,7 +5143,9 @@
               e.stopPropagation();
               e.stopImmediatePropagation();
               if (typeof v6ToggleBrandMenu === 'function') v6ToggleBrandMenu(false);
-              if (V15.user) {
+              if (typeof window.v151OpenAccountModal === 'function') {
+                window.v151OpenAccountModal();
+              } else if (V15.user) {
                 v14ShowLiquidGlassAlert(
                   'アカウント情報',
                   `ログイン中：${V15.user.displayName || 'Googleユーザー'}\nメール：${V15.user.email || '—'}\n同期状態：Cloud Firestore 連携中（無料枠）`
@@ -7109,7 +7188,7 @@
     window.v16ExportSupportLog = function () {
       const data = {
         app: 'AmiMoji ClassRoom',
-        version: 'v16.0.0',
+        version: 'v15.1.0',
         exportedAt: new Date().toISOString(),
         online: navigator.onLine,
         loggedIn: !!V15.user,
@@ -7507,6 +7586,2084 @@
       }
     }
 
+    /* =========================================================================
+       v15.1.0: AmiMoji ClassRoom 再現度向上＆総合アップグレード
+       ========================================================================= */
+    window.AMIMOJI_APP_VERSION = '15.1.0';
+
+    const V151 = {
+      prevTool: 'view',
+      textPromptDismissed: false,
+      lastPaperKey: null,
+      sel: {
+        textIds: [],
+        imageIds: [],
+        clipboard: null,
+        savedItems: [],
+        groupSeq: 1,
+      },
+      selOp: null,
+      selSubMode: null,
+      textClipboard: null,
+      textSubState: { tab: null, path: 'root' },
+      userDict: [],
+      qrDataUrl: '',
+      nnTab: 'paper',
+      nnEditMode: false,
+    };
+
+    try {
+      const savedV151 = JSON.parse(localStorage.getItem('amimoji_v151_extras') || '{}');
+      if (Array.isArray(savedV151.savedItems)) V151.sel.savedItems = savedV151.savedItems;
+      if (Array.isArray(savedV151.userDict)) V151.userDict = savedV151.userDict;
+    } catch (_) {}
+
+    function v151SaveExtras() {
+      try {
+        localStorage.setItem('amimoji_v151_extras', JSON.stringify({
+          savedItems: V151.sel.savedItems.slice(0, 20),
+          userDict: V151.userDict.slice(0, 40),
+        }));
+      } catch (_) {}
+    }
+
+    function v151Esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function v151CenterPaperInViewport() {
+      const vp = document.getElementById('editor-viewport');
+      const stage = document.getElementById('editor-paper-stage');
+      if (!vp || !stage || AppState.currentView !== 'editor') return;
+      const cx = stage.offsetLeft + stage.offsetWidth / 2;
+      const cy = stage.offsetTop + stage.offsetHeight / 2;
+      vp.scrollLeft = Math.max(0, Math.round(cx - vp.clientWidth / 2));
+      vp.scrollTop = Math.max(0, Math.round(cy - vp.clientHeight / 2));
+    }
+
+    function v151SyncTextTapPrompt() {
+      const el = document.getElementById('v151-text-tap-prompt');
+      if (!el) return;
+      const inPres = document.body.classList.contains('v151-presentation-mode');
+      const show = !inPres &&
+        AppState.currentView === 'editor' &&
+        AppState.editorUi?.activeTool === 'text' &&
+        !Step5State?.selectedTextId &&
+        !V151.textPromptDismissed;
+      el.classList.toggle('hidden', !show);
+    }
+
+    function v151HasAnySelection() {
+      return (
+        (Step4State?.selectedStrokeIds?.length || 0) > 0 ||
+        V151.sel.textIds.length > 0 ||
+        V151.sel.imageIds.length > 0
+      );
+    }
+
+    function v151ClearAllSelection() {
+      if (Step4State) Step4State.selectedStrokeIds = [];
+      V151.sel.textIds = [];
+      V151.sel.imageIds = [];
+      V151.selOp = null;
+      V151.selSubMode = null;
+      document.getElementById('v151-select-callout')?.classList.add('hidden');
+      document.getElementById('v151-select-submenu')?.classList.add('hidden');
+    }
+
+    function v151GetSelectionBounds(page) {
+      if (!page) return null;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      let count = 0;
+      const strokeSet = new Set(Step4State?.selectedStrokeIds || []);
+      const textSet = new Set(V151.sel.textIds);
+      const imgSet = new Set(V151.sel.imageIds);
+
+      (page.strokes || []).forEach((s) => {
+        if (!strokeSet.has(s.id)) return;
+        const pad = (s.width || 2) / 2 + 2;
+        (s.points || []).forEach((p) => {
+          count++;
+          if (p.x - pad < minX) minX = p.x - pad;
+          if (p.y - pad < minY) minY = p.y - pad;
+          if (p.x + pad > maxX) maxX = p.x + pad;
+          if (p.y + pad > maxY) maxY = p.y + pad;
+        });
+      });
+
+      (page.texts || []).forEach((t) => {
+        if (!textSet.has(t.id)) return;
+        count++;
+        const x = t.x || 40;
+        const y = t.y || 40;
+        const w = t.width || 220;
+        const h = t.height || 84;
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x + w > maxX) maxX = x + w;
+        if (y + h > maxY) maxY = y + h;
+      });
+
+      (page.images || []).forEach((im) => {
+        if (!imgSet.has(im.id)) return;
+        count++;
+        const x = im.x ?? 40;
+        const y = im.y ?? 40;
+        const w = im.width ?? 200;
+        const h = im.height ?? 150;
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x + w > maxX) maxX = x + w;
+        if (y + h > maxY) maxY = y + h;
+      });
+
+      if (!count || !Number.isFinite(minX)) return null;
+      const bw = Math.max(24, maxX - minX);
+      const bh = Math.max(24, maxY - minY);
+      return { minX, minY, maxX: minX + bw, maxY: minY + bh, width: bw, height: bh };
+    }
+
+    function v151PositionCalloutAboveRect(calloutEl, targetRect, gap = 14) {
+      if (!calloutEl || !targetRect) return;
+      calloutEl.classList.remove('hidden');
+      const cw = calloutEl.offsetWidth || 320;
+      const ch = calloutEl.offsetHeight || 46;
+      const margin = 10;
+      const left = Math.max(margin, Math.min(window.innerWidth - cw - margin, targetRect.left + targetRect.width / 2 - cw / 2));
+      let top = targetRect.top - ch - gap;
+      const caret = calloutEl.querySelector('.v151-callout-caret');
+      if (top < 56) {
+        top = Math.min(window.innerHeight - ch - margin, targetRect.bottom + gap);
+        if (caret) caret.style.display = 'none';
+      } else if (caret) {
+        caret.style.display = '';
+      }
+      calloutEl.style.left = `${Math.round(left)}px`;
+      calloutEl.style.top = `${Math.round(top)}px`;
+    }
+
+    window.v151PositionSelectCallout = function () {
+      const callout = document.getElementById('v151-select-callout');
+      if (!callout) return;
+      if (
+        AppState.currentView !== 'editor' ||
+        AppState.editorUi?.activeTool !== 'select' ||
+        document.body.classList.contains('v151-presentation-mode') ||
+        !v151HasAnySelection()
+      ) {
+        callout.classList.add('hidden');
+        document.getElementById('v151-select-submenu')?.classList.add('hidden');
+        return;
+      }
+      const box = document.querySelector('#editor-objects-layer .v151-sel-box');
+      if (!box) { callout.classList.add('hidden'); return; }
+      v151PositionCalloutAboveRect(callout, box.getBoundingClientRect(), 16);
+    };
+
+    window.v151SyncTextCallout = function () {
+      const callout = document.getElementById('v151-text-callout');
+      if (!callout) return;
+      v151SyncTextTapPrompt();
+      const tId = Step5State?.selectedTextId;
+      if (
+        AppState.currentView !== 'editor' ||
+        AppState.editorUi?.activeTool !== 'text' ||
+        document.body.classList.contains('v151-presentation-mode') ||
+        !tId
+      ) {
+        callout.classList.add('hidden');
+        document.getElementById('v151-text-submenu')?.classList.add('hidden');
+        return;
+      }
+      const boxEl = document.querySelector(`[data-step5-textbox="${CSS.escape(tId)}"]`);
+      if (!boxEl) { callout.classList.add('hidden'); return; }
+      v151PositionCalloutAboveRect(callout, boxEl.getBoundingClientRect(), 16);
+    };
+
+    window.v151RescaleObjectsLayerDom = function (zoom) {
+      const layer = document.getElementById('editor-objects-layer');
+      const page = v4SafeActivePage?.() || getActiveEditorPage?.();
+      if (!layer || !page) return;
+      const z = zoom || AppState.editorUi?.zoom || 1.0;
+
+      (page.texts || []).forEach((t) => {
+        const box = layer.querySelector(`[data-step5-textbox="${CSS.escape(t.id)}"]`);
+        if (!box) return;
+        const ed = box.querySelector('.step5-textbox-editor');
+        if (ed && typeof applyDomStylesToTextBox === 'function') {
+          applyDomStylesToTextBox(box, ed, t);
+        } else {
+          box.style.left = `${(t.x || 40) * z}px`;
+          box.style.top = `${(t.y || 40) * z}px`;
+          box.style.width = `${(t.width || 220) * z}px`;
+          box.style.height = `${(t.height || 84) * z}px`;
+        }
+      });
+
+      (page.images || []).forEach((im) => {
+        const fr = layer.querySelector(`[data-step5-image-id="${CSS.escape(im.id)}"]`);
+        if (!fr) return;
+        fr.style.left = `${(im.x ?? 40) * z}px`;
+        fr.style.top = `${(im.y ?? 40) * z}px`;
+        fr.style.width = `${(im.width ?? 200) * z}px`;
+        fr.style.height = `${(im.height ?? 150) * z}px`;
+      });
+
+      (page.audios || []).forEach((au) => {
+        const ch = layer.querySelector(`[data-step5-audio-id="${CSS.escape(au.id)}"]`);
+        if (!ch) return;
+        ch.style.left = `${(au.x || 48) * z}px`;
+        ch.style.top = `${(au.y || 48) * z}px`;
+      });
+
+      window.v151RenderSelectionOverlayUI?.();
+    };
+
+    function v151TransformSelectionItems(fn) {
+      const page = getActiveEditorPage();
+      if (!page) return;
+      const sSet = new Set(Step4State?.selectedStrokeIds || []);
+      const tSet = new Set(V151.sel.textIds);
+      const iSet = new Set(V151.sel.imageIds);
+      (page.strokes || []).forEach((s) => { if (sSet.has(s.id)) fn('stroke', s); });
+      (page.texts || []).forEach((t) => { if (tSet.has(t.id)) fn('text', t); });
+      (page.images || []).forEach((im) => { if (iSet.has(im.id)) fn('image', im); });
+    }
+
+    function v151RotateSelectionBy(deg) {
+      const page = getActiveEditorPage();
+      const b = v151GetSelectionBounds(page);
+      if (!page || !b) return;
+      pushEditorUndoSnapshot();
+      const rad = (deg * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const cx = (b.minX + b.maxX) / 2;
+      const cy = (b.minY + b.maxY) / 2;
+      const rotPt = (x, y) => ({
+        x: cx + (x - cx) * cos - (y - cy) * sin,
+        y: cy + (x - cx) * sin + (y - cy) * cos,
+      });
+      v151TransformSelectionItems((kind, obj) => {
+        if (kind === 'stroke') {
+          obj.points = (obj.points || []).map((p) => {
+            const np = rotPt(p.x, p.y);
+            return { ...p, x: np.x, y: np.y };
+          });
+        } else {
+          const ox = (obj.x ?? 40) + (obj.width ?? 200) / 2;
+          const oy = (obj.y ?? 40) + (obj.height ?? 100) / 2;
+          const nc = rotPt(ox, oy);
+          obj.x = nc.x - (obj.width ?? 200) / 2;
+          obj.y = nc.y - (obj.height ?? 100) / 2;
+          obj.rotation = ((obj.rotation || 0) + deg) % 360;
+        }
+      });
+      const note = getActiveEditorNote();
+      if (note) note.updatedAt = formatNowTimestamp(new Date()).updatedAt;
+      saveState();
+      renderEditorCanvas();
+    }
+
+    function v151StartUnifiedTransform(e, mode, dir = '') {
+      const page = getActiveEditorPage();
+      const b = v151GetSelectionBounds(page);
+      if (!page || !b) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const snapStrokes = new Map();
+      const snapTexts = new Map();
+      const snapImages = new Map();
+      v151TransformSelectionItems((kind, obj) => {
+        if (kind === 'stroke') snapStrokes.set(obj.id, { points: deepClone(obj.points || []), width: obj.width || 2 });
+        if (kind === 'text') snapTexts.set(obj.id, { x: obj.x || 40, y: obj.y || 40, w: obj.width || 220, h: obj.height || 84, fontSize: obj.fontSize || 16 });
+        if (kind === 'image') snapImages.set(obj.id, { x: obj.x ?? 40, y: obj.y ?? 40, w: obj.width ?? 200, h: obj.height ?? 150 });
+      });
+
+      V151.selOp = {
+        mode,
+        dir,
+        startX: e.clientX,
+        startY: e.clientY,
+        origBounds: { ...b },
+        snapStrokes,
+        snapTexts,
+        snapImages,
+        preSnapshot: deepClone(page),
+        didChange: false,
+      };
+    }
+
+    window.v151RenderSelectionOverlayUI = function () {
+      const layer = document.getElementById('editor-objects-layer');
+      if (!layer) return;
+      layer.querySelectorAll('.v151-sel-box').forEach((n) => n.remove());
+
+      const page = getActiveEditorPage?.();
+      if (
+        !page ||
+        AppState.currentView !== 'editor' ||
+        AppState.editorUi?.activeTool !== 'select' ||
+        !v151HasAnySelection()
+      ) {
+        document.getElementById('v151-select-callout')?.classList.add('hidden');
+        document.getElementById('v151-select-submenu')?.classList.add('hidden');
+        return;
+      }
+
+      const b = v151GetSelectionBounds(page);
+      if (!b) return;
+      const zoom = AppState.editorUi?.zoom || 1.0;
+      const box = document.createElement('div');
+      box.className = 'v151-sel-box';
+      box.style.left = `${b.minX * zoom}px`;
+      box.style.top = `${b.minY * zoom}px`;
+      box.style.width = `${b.width * zoom}px`;
+      box.style.height = `${b.height * zoom}px`;
+
+      box.addEventListener('pointerdown', (e) => {
+        if (e.target !== box) return;
+        v151StartUnifiedTransform(e, 'move');
+      });
+
+      const dotPos = [
+        { dir: 'nw', l: '0%', t: '0%' },
+        { dir: 'n',  l: '50%', t: '0%' },
+        { dir: 'ne', l: '100%', t: '0%' },
+        { dir: 'e',  l: '100%', t: '50%' },
+        { dir: 'se', l: '100%', t: '100%' },
+        { dir: 's',  l: '50%', t: '100%' },
+        { dir: 'sw', l: '0%', t: '100%' },
+        { dir: 'w',  l: '0%', t: '50%' },
+      ];
+      dotPos.forEach((d) => {
+        const dot = document.createElement('div');
+        dot.className = 'v151-sel-dot';
+        dot.dataset.dir = d.dir;
+        dot.style.left = d.l;
+        dot.style.top = d.t;
+        dot.addEventListener('pointerdown', (e) => v151StartUnifiedTransform(e, 'resize', d.dir));
+        box.appendChild(dot);
+      });
+
+      // 等比拡大縮小 ◎ ハンドル（左上内／右下内）
+      [
+        { dir: 'prop-nw', l: '14px', t: '14px' },
+        { dir: 'prop-se', l: 'calc(100% - 14px)', t: 'calc(100% - 14px)' },
+      ].forEach((p) => {
+        const bEl = document.createElement('div');
+        bEl.className = 'v151-sel-bullseye';
+        bEl.title = 'ドラッグして縦横比を保って拡大縮小';
+        bEl.style.left = p.l;
+        bEl.style.top = p.t;
+        bEl.addEventListener('pointerdown', (e) => v151StartUnifiedTransform(e, 'prop', p.dir));
+        box.appendChild(bEl);
+      });
+
+      // 回転ボタン（左右の赤い曲線矢印、IMG_5684/5685 準拠）
+      [
+        { deg: -90, style: 'left:-26px;top:30%;', icon: 'rotate_left', title: '左へ90°回転' },
+        { deg: -15, style: 'left:-26px;top:70%;', icon: 'undo', title: '左へ15°回転' },
+        { deg: 90,  style: 'right:-26px;top:30%;', icon: 'rotate_right', title: '右へ90°回転' },
+        { deg: 15,  style: 'right:-26px;top:70%;', icon: 'redo', title: '右へ15°回転' },
+      ].forEach((r) => {
+        const rb = document.createElement('button');
+        rb.type = 'button';
+        rb.className = 'v151-sel-rot-btn';
+        rb.style.cssText = r.style;
+        rb.title = r.title;
+        rb.innerHTML = `<span class="material-symbols-rounded" style="font-size:18px;">${r.icon}</span>`;
+        rb.addEventListener('pointerdown', (e) => e.stopPropagation());
+        rb.addEventListener('click', (e) => {
+          e.stopPropagation();
+          v151RotateSelectionBy(r.deg);
+        });
+        box.appendChild(rb);
+      });
+
+      layer.appendChild(box);
+      requestAnimationFrame(() => window.v151PositionSelectCallout());
+    };
+
+    function v151CopySelection() {
+      const page = getActiveEditorPage();
+      const b = v151GetSelectionBounds(page);
+      if (!page || !b) return false;
+      const strokes = [];
+      const texts = [];
+      const images = [];
+      v151TransformSelectionItems((kind, obj) => {
+        if (kind === 'stroke') strokes.push(deepClone(obj));
+        if (kind === 'text') texts.push(deepClone(obj));
+        if (kind === 'image') images.push(deepClone(obj));
+      });
+      V151.sel.clipboard = { strokes, texts, images, bounds: { ...b } };
+      return true;
+    }
+
+    function v151DeleteSelection() {
+      const page = getActiveEditorPage();
+      const note = getActiveEditorNote();
+      if (!page || !v151HasAnySelection()) return;
+      pushEditorUndoSnapshot();
+      const sSet = new Set(Step4State?.selectedStrokeIds || []);
+      const tSet = new Set(V151.sel.textIds);
+      const iSet = new Set(V151.sel.imageIds);
+      page.strokes = (page.strokes || []).filter((s) => !sSet.has(s.id));
+      page.texts = (page.texts || []).filter((t) => !tSet.has(t.id));
+      page.images = (page.images || []).filter((im) => !iSet.has(im.id));
+      v151ClearAllSelection();
+      if (note) note.updatedAt = formatNowTimestamp(new Date()).updatedAt;
+      saveState();
+      renderEditorCanvas();
+      renderStep4Subbar();
+    }
+
+    function v151PasteSelection(customClip = null) {
+      const clip = customClip || V151.sel.clipboard;
+      const page = getActiveEditorPage();
+      const note = getActiveEditorNote();
+      if (!page || !clip) return;
+      pushEditorUndoSnapshot();
+      const off = 22;
+      const newS = [];
+      const newT = [];
+      const newI = [];
+      (clip.strokes || []).forEach((src) => {
+        const c = deepClone(src);
+        c.id = generateId('stroke');
+        c.points = (c.points || []).map((p) => ({ ...p, x: p.x + off, y: p.y + off }));
+        page.strokes.push(c);
+        newS.push(c.id);
+      });
+      (clip.texts || []).forEach((src) => {
+        const c = deepClone(src);
+        c.id = generateId('txt');
+        c.x = (c.x || 40) + off;
+        c.y = (c.y || 40) + off;
+        page.texts.push(c);
+        newT.push(c.id);
+      });
+      (clip.images || []).forEach((src) => {
+        const c = deepClone(src);
+        c.id = generateId('img');
+        c.x = (c.x ?? 40) + off;
+        c.y = (c.y ?? 40) + off;
+        page.images.push(c);
+        newI.push(c.id);
+      });
+      if (Step4State) Step4State.selectedStrokeIds = newS;
+      V151.sel.textIds = newT;
+      V151.sel.imageIds = newI;
+      if (note) note.updatedAt = formatNowTimestamp(new Date()).updatedAt;
+      saveState();
+      renderEditorCanvas();
+      renderStep4Subbar();
+    }
+
+    function v151GetItemBBox(kind, obj) {
+      if (kind === 'stroke') {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        (obj.points || []).forEach((p) => {
+          if (p.x < minX) minX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y > maxY) maxY = p.y;
+        });
+        return { kind, obj, minX, minY, maxX: Math.max(minX + 4, maxX), maxY: Math.max(minY + 4, maxY) };
+      }
+      const x = obj.x ?? 40;
+      const y = obj.y ?? 40;
+      const w = obj.width ?? (kind === 'image' ? 200 : 220);
+      const h = obj.height ?? (kind === 'image' ? 150 : 84);
+      return { kind, obj, minX: x, minY: y, maxX: x + w, maxY: y + h };
+    }
+
+    function v151ShiftItem(it, dx, dy) {
+      if (it.kind === 'stroke') {
+        it.obj.points = (it.obj.points || []).map((p) => ({ ...p, x: p.x + dx, y: p.y + dy }));
+      } else {
+        it.obj.x = (it.obj.x ?? 40) + dx;
+        it.obj.y = (it.obj.y ?? 40) + dy;
+      }
+    }
+
+    function v151AlignSelection(dir) {
+      const page = getActiveEditorPage();
+      if (!page) return;
+      const items = [];
+      v151TransformSelectionItems((k, o) => items.push(v151GetItemBBox(k, o)));
+      if (!items.length) return;
+
+      pushEditorUndoSnapshot();
+      const { width: pageW, height: pageH } = getPageLogicalSize(page);
+      const b = v151GetSelectionBounds(page);
+      const ref = items.length === 1
+        ? { minX: 16, minY: 16, maxX: pageW - 16, maxY: pageH - 16 }
+        : { minX: b.minX, minY: b.minY, maxX: b.maxX, maxY: b.maxY };
+      const refCx = (ref.minX + ref.maxX) / 2;
+      const refCy = (ref.minY + ref.maxY) / 2;
+
+      if (dir === 'left') items.forEach((it) => v151ShiftItem(it, ref.minX - it.minX, 0));
+      else if (dir === 'right') items.forEach((it) => v151ShiftItem(it, ref.maxX - it.maxX, 0));
+      else if (dir === 'center-h') items.forEach((it) => v151ShiftItem(it, refCx - (it.minX + it.maxX) / 2, 0));
+      else if (dir === 'top') items.forEach((it) => v151ShiftItem(it, 0, ref.minY - it.minY));
+      else if (dir === 'bottom') items.forEach((it) => v151ShiftItem(it, 0, ref.maxY - it.maxY));
+      else if (dir === 'center-v') items.forEach((it) => v151ShiftItem(it, 0, refCy - (it.minY + it.maxY) / 2));
+      else if (dir === 'dist-h' && items.length >= 2) {
+        const sorted = [...items].sort((a, z) => (a.minX + a.maxX) - (z.minX + z.maxX));
+        const totalW = sorted.reduce((acc, it) => acc + (it.maxX - it.minX), 0);
+        const span = Math.max(totalW, ref.maxX - ref.minX);
+        const gap = sorted.length > 1 ? (span - totalW) / (sorted.length - 1) : 0;
+        let curX = ref.minX;
+        sorted.forEach((it) => {
+          const dx = curX - it.minX;
+          const dy = refCy - (it.minY + it.maxY) / 2;
+          v151ShiftItem(it, dx, dy);
+          curX += (it.maxX - it.minX) + gap;
+        });
+      } else if (dir === 'dist-v' && items.length >= 2) {
+        const sorted = [...items].sort((a, z) => (a.minY + a.maxY) - (z.minY + z.maxY));
+        const totalH = sorted.reduce((acc, it) => acc + (it.maxY - it.minY), 0);
+        const span = Math.max(totalH, ref.maxY - ref.minY);
+        const gap = sorted.length > 1 ? (span - totalH) / (sorted.length - 1) : 0;
+        let curY = ref.minY;
+        sorted.forEach((it) => {
+          const dx = refCx - (it.minX + it.maxX) / 2;
+          const dy = curY - it.minY;
+          v151ShiftItem(it, dx, dy);
+          curY += (it.maxY - it.minY) + gap;
+        });
+      }
+
+      const note = getActiveEditorNote();
+      if (note) note.updatedAt = formatNowTimestamp(new Date()).updatedAt;
+      saveState();
+      renderEditorCanvas();
+    }
+
+    function v151OpenSelectSubmenu(mode, anchorBtn) {
+      const sub = document.getElementById('v151-select-submenu');
+      if (!sub) return;
+      const r = anchorBtn?.getBoundingClientRect() || document.getElementById('v151-select-callout')?.getBoundingClientRect();
+      V151.selSubMode = mode;
+
+      const renderAlignList = () => {
+        sub.innerHTML = `
+          <div class="v151-dark-sub-head"><span>整列</span><span></span></div>
+          <div class="v151-dark-sub-list">
+            ${[
+              ['left', '左寄せ', 'align_horizontal_left'],
+              ['right', '右寄せ', 'align_horizontal_right'],
+              ['center-h', '左右中央揃え', 'align_horizontal_center'],
+              ['top', '上寄せ', 'align_vertical_top'],
+              ['bottom', '下寄せ', 'align_vertical_bottom'],
+              ['center-v', '上下中央揃え', 'align_vertical_center'],
+              ['dist-h', '左右に整列', 'horizontal_distribute'],
+              ['dist-v', '上下に整列', 'vertical_distribute'],
+            ].map(([id, lbl, ic]) => `
+              <button type="button" class="v151-dark-item" data-align-act="${id}">
+                <span class="flex items-center gap-2"><span class="material-symbols-rounded" style="font-size:17px;">${ic}</span>${lbl}</span>
+              </button>
+            `).join('')}
+          </div>`;
+        sub.querySelectorAll('[data-align-act]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            v151AlignSelection(b.dataset.alignAct);
+            sub.classList.add('hidden');
+          });
+        });
+      };
+
+      const renderStyleList = () => {
+        const colors = ['#1C1B1F', '#D32F2F', '#1976D2', '#2E7D32', '#ED6C02', '#7B1FA2', '#E91E63'];
+        sub.innerHTML = `
+          <div class="v151-dark-sub-head">
+            <button type="button" class="v151-dark-sub-back" id="v151-sel-style-back"><span class="material-symbols-rounded">chevron_left</span></button>
+            <span>スタイルの変更</span>
+            <span class="w-7"></span>
+          </div>
+          <div class="p-3 space-y-3">
+            <div class="text-xs opacity-75">色を変更</div>
+            <div class="flex flex-wrap gap-2">
+              ${colors.map((hex) => `<button type="button" data-sel-color="${hex}" style="width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,0.45);background:${hex};cursor:pointer;"></button>`).join('')}
+            </div>
+            <div class="text-xs opacity-75 pt-1">線の太さ（手書き）</div>
+            <div class="grid grid-cols-4 gap-1.5">
+              ${[['細', 2], ['中', 4], ['太', 7], ['極太', 12]].map(([lbl, w]) => `
+                <button type="button" data-sel-width="${w}" class="v151-callout-btn justify-center" style="border:1px solid #4A4A52;border-radius:5px;padding:6px 4px;">${lbl}</button>
+              `).join('')}
+            </div>
+          </div>`;
+        sub.querySelector('#v151-sel-style-back')?.addEventListener('click', (e) => { e.stopPropagation(); renderMoreList(); });
+        sub.querySelectorAll('[data-sel-color]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const hex = b.dataset.selColor;
+            pushEditorUndoSnapshot();
+            v151TransformSelectionItems((k, obj) => {
+              if (k === 'stroke' || k === 'text') obj.color = hex;
+            });
+            saveState();
+            renderEditorCanvas();
+          });
+        });
+        sub.querySelectorAll('[data-sel-width]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const w = Number(b.dataset.selWidth) || 3;
+            pushEditorUndoSnapshot();
+            v151TransformSelectionItems((k, obj) => {
+              if (k === 'stroke') obj.width = w;
+            });
+            saveState();
+            renderEditorCanvas();
+          });
+        });
+      };
+
+      const renderMoreList = () => {
+        const items = [];
+        v151TransformSelectionItems((k, o) => items.push({ k, o }));
+        const hasGroup = items.length > 0 && items.every((x) => x.o.groupId && x.o.groupId === items[0].o.groupId);
+        const savedHtml = V151.sel.savedItems.slice(0, 4).map((si, idx) => `
+          <button type="button" class="v151-dark-item" data-stamp-saved="${idx}">
+            <span class="text-xs">登録アイテム ${idx + 1} を挿入</span>
+            <span class="v151-dark-val">${(si.strokes?.length || 0) + (si.texts?.length || 0) + (si.images?.length || 0)}要素</span>
+          </button>`).join('');
+
+        sub.innerHTML = `
+          <div class="v151-dark-sub-head"><span>その他</span><span></span></div>
+          <div class="v151-dark-sub-list">
+            <button type="button" class="v151-dark-item" data-more-act="group"><span>${hasGroup ? 'グループ解除' : 'グループ化'}</span></button>
+            <button type="button" class="v151-dark-item" data-more-act="style"><span>スタイルの変更</span><span class="material-symbols-rounded" style="font-size:17px;">chevron_right</span></button>
+            <button type="button" class="v151-dark-item" data-more-act="flip-h"><span>左右を反転</span></button>
+            <button type="button" class="v151-dark-item" data-more-act="flip-v"><span>上下を反転</span></button>
+            <button type="button" class="v151-dark-item" data-more-act="front"><span>前面へ</span></button>
+            <button type="button" class="v151-dark-item" data-more-act="back"><span>背面へ</span></button>
+            <button type="button" class="v151-dark-item" data-more-act="register"><span>アイテムの登録</span></button>
+            <button type="button" class="v151-dark-item" data-more-act="ocr"><span>後から変換</span></button>
+            <button type="button" class="v151-dark-item" data-more-act="text-unit"><span>テキストユニット化</span></button>
+            <button type="button" class="v151-dark-item" data-more-act="info"><span>発言情報の表示</span></button>
+            ${savedHtml}
+          </div>`;
+
+        sub.querySelectorAll('[data-stamp-saved]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const si = V151.sel.savedItems[Number(b.dataset.stampSaved)];
+            if (si) v151PasteSelection(si);
+            sub.classList.add('hidden');
+          });
+        });
+
+        sub.querySelectorAll('[data-more-act]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const act = b.dataset.moreAct;
+            const page = getActiveEditorPage();
+            const note = getActiveEditorNote();
+            if (!page) return;
+            if (act === 'style') { renderStyleList(); return; }
+            if (act === 'group') {
+              pushEditorUndoSnapshot();
+              if (hasGroup) {
+                v151TransformSelectionItems((_, obj) => { delete obj.groupId; });
+              } else {
+                const gid = `grp_${Date.now()}_${V151.sel.groupSeq++}`;
+                v151TransformSelectionItems((_, obj) => { obj.groupId = gid; });
+              }
+              saveState();
+              v14ShowLiquidGlassAlert?.(hasGroup ? 'グループ解除' : 'グループ化', hasGroup ? '選択要素のグループを解除しました。' : '選択中の要素をグループ化しました。');
+            } else if (act === 'flip-h' || act === 'flip-v') {
+              const bd = v151GetSelectionBounds(page);
+              if (bd) {
+                pushEditorUndoSnapshot();
+                const cx = (bd.minX + bd.maxX) / 2;
+                const cy = (bd.minY + bd.maxY) / 2;
+                v151TransformSelectionItems((k, obj) => {
+                  if (k === 'stroke') {
+                    obj.points = (obj.points || []).map((p) => ({
+                      ...p,
+                      x: act === 'flip-h' ? (2 * cx - p.x) : p.x,
+                      y: act === 'flip-v' ? (2 * cy - p.y) : p.y,
+                    }));
+                  } else {
+                    const w = obj.width ?? 200;
+                    const h = obj.height ?? 100;
+                    if (act === 'flip-h') obj.x = 2 * cx - ((obj.x ?? 40) + w);
+                    if (act === 'flip-v') obj.y = 2 * cy - ((obj.y ?? 40) + h);
+                  }
+                });
+                saveState();
+                renderEditorCanvas();
+              }
+            } else if (act === 'front' || act === 'back') {
+              pushEditorUndoSnapshot();
+              const reorder = (arr, idSet) => {
+                const keep = arr.filter((x) => !idSet.has(x.id));
+                const sel = arr.filter((x) => idSet.has(x.id));
+                return act === 'front' ? [...keep, ...sel] : [...sel, ...keep];
+              };
+              page.strokes = reorder(page.strokes || [], new Set(Step4State?.selectedStrokeIds || []));
+              page.texts = reorder(page.texts || [], new Set(V151.sel.textIds));
+              page.images = reorder(page.images || [], new Set(V151.sel.imageIds));
+              saveState();
+              renderEditorCanvas();
+            } else if (act === 'register') {
+              v151CopySelection();
+              if (V151.sel.clipboard) {
+                V151.sel.savedItems.unshift(deepClone(V151.sel.clipboard));
+                v151SaveExtras();
+                v14ShowLiquidGlassAlert?.('アイテムを登録しました', '現在の選択内容を再利用可能アイテムとして登録しました。「その他」下部からいつでも挿入できます。');
+              }
+            } else if (act === 'ocr') {
+              sub.classList.add('hidden');
+              if (typeof openStep6OcrModal === 'function') openStep6OcrModal();
+              return;
+            } else if (act === 'text-unit') {
+              const bd = v151GetSelectionBounds(page);
+              if (bd) {
+                pushEditorUndoSnapshot();
+                const tIds = new Set(V151.sel.textIds);
+                const selectedTexts = (page.texts || []).filter((t) => tIds.has(t.id));
+                const combined = selectedTexts.length
+                  ? selectedTexts.sort((a, z) => (a.y || 0) - (z.y || 0)).map((t) => t.content || '').join('\n')
+                  : '手書き変換テキスト';
+                page.texts = (page.texts || []).filter((t) => !tIds.has(t.id));
+                const unit = {
+                  id: generateId('txt'),
+                  layerId: typeof v4ActiveLayerId === 'function' ? v4ActiveLayerId() : 'student',
+                  x: Math.round(bd.minX),
+                  y: Math.round(bd.minY),
+                  width: Math.max(180, Math.round(bd.width)),
+                  height: Math.max(64, Math.round(bd.height)),
+                  content: combined,
+                  fontFamily: Step5State?.defaultStyle?.fontFamily || 'UDデジタル教科書体 ProN',
+                  fontSize: Step5State?.defaultStyle?.fontSize || 18,
+                  color: '#1C1B1F',
+                  boxStyle: 'bordered',
+                };
+                page.texts.push(unit);
+                V151.sel.textIds = [unit.id];
+                saveState();
+                renderEditorCanvas();
+              }
+            } else if (act === 'info') {
+              const author = note?.authorName || AppState.user?.displayName || 'ゲストユーザー';
+              const sCnt = Step4State?.selectedStrokeIds?.length || 0;
+              const tCnt = V151.sel.textIds.length;
+              const iCnt = V151.sel.imageIds.length;
+              v14ShowLiquidGlassAlert?.(
+                '発言情報',
+                `作成者：${author}\n更新日時：${note?.updatedAt || '—'}\n選択要素：手書き ${sCnt}本 / テキスト ${tCnt}件 / 画像 ${iCnt}件`
+              );
+            }
+            sub.classList.add('hidden');
+          });
+        });
+      };
+
+      if (mode === 'align') renderAlignList();
+      else renderMoreList();
+
+      sub.classList.remove('hidden');
+      if (r) {
+        const left = Math.max(10, Math.min(window.innerWidth - (sub.offsetWidth || 300) - 10, r.left));
+        const top = Math.min(window.innerHeight - (sub.offsetHeight || 280) - 16, r.bottom + 8);
+        sub.style.left = `${Math.round(left)}px`;
+        sub.style.top = `${Math.round(Math.max(56, top))}px`;
+      }
+    }
+
+    function v151BuildQrDataUrl(text) {
+      const cv = document.getElementById('v151-qr-canvas');
+      if (!cv) return '';
+      const ctx = cv.getContext('2d');
+      const N = 25;
+      const cell = Math.floor(cv.width / (N + 4));
+      const pad = Math.floor((cv.width - cell * N) / 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+
+      const grid = Array.from({ length: N }, () => Array(N).fill(null));
+      const putFinder = (r0, c0) => {
+        for (let r = -1; r <= 7; r++) {
+          for (let c = -1; c <= 7; c++) {
+            const rr = r0 + r;
+            const cc = c0 + c;
+            if (rr < 0 || cc < 0 || rr >= N || cc >= N) continue;
+            const border = r === -1 || r === 7 || c === -1 || c === 7;
+            const outer = r === 0 || r === 6 || c === 0 || c === 6;
+            const inner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            grid[rr][cc] = border ? 0 : (outer || inner ? 1 : 0);
+          }
+        }
+      };
+      putFinder(0, 0);
+      putFinder(0, N - 7);
+      putFinder(N - 7, 0);
+      for (let i = 8; i < N - 8; i++) {
+        grid[6][i] = i % 2 === 0 ? 1 : 0;
+        grid[i][6] = i % 2 === 0 ? 1 : 0;
+      }
+      for (let r = 16; r <= 20; r++) {
+        for (let c = 16; c <= 20; c++) {
+          grid[r][c] = (r === 16 || r === 20 || c === 16 || c === 20 || (r === 18 && c === 18)) ? 1 : 0;
+        }
+      }
+      const bytes = Array.from(new TextEncoder().encode(text || 'AmiMoji ClassRoom'));
+      let h = 2166136261;
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          if (grid[r][c] !== null) continue;
+          const b = bytes[(r * N + c) % bytes.length] || 0x5A;
+          h = Math.imul(h ^ (b + r * 31 + c * 17), 16777619) >>> 0;
+          grid[r][c] = ((h >> ((r + c) % 16)) & 1);
+        }
+      }
+      ctx.fillStyle = '#111113';
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          if (grid[r][c]) ctx.fillRect(pad + c * cell, pad + r * cell, cell, cell);
+        }
+      }
+      return cv.toDataURL('image/png');
+    }
+
+    function v151OpenTextSubmenu(mode, anchorBtn) {
+      const sub = document.getElementById('v151-text-submenu');
+      const t = typeof getSelectedTextObj === 'function' ? getSelectedTextObj() : null;
+      if (!sub || !t) return;
+      const r = anchorBtn?.getBoundingClientRect() || document.getElementById('v151-text-callout')?.getBoundingClientRect();
+
+      const applyTextChange = (mutator) => {
+        pushEditorUndoSnapshot();
+        mutator(t);
+        const note = getActiveEditorNote();
+        if (note) note.updatedAt = formatNowTimestamp(new Date()).updatedAt;
+        saveState();
+        renderEditorCanvas();
+        renderStep5Toolbars?.();
+      };
+
+      const renderDecoFonts = () => {
+        const fonts = ['UDデジタル教科書体 ProN', 'ゴシック', '明朝', '丸ゴシック', '手書き風', '等幅', 'Sans-serif'];
+        sub.innerHTML = `
+          <div class="v151-dark-sub-head">
+            <button type="button" class="v151-dark-sub-back" id="v151-txt-back"><span class="material-symbols-rounded">chevron_left</span></button>
+            <span>フォント</span><span class="w-7"></span>
+          </div>
+          <div class="v151-dark-sub-list">
+            ${fonts.map((f) => `
+              <button type="button" class="v151-dark-item" data-txt-font="${v151Esc(f)}">
+                <span>${v151Esc(f)}</span>
+                ${(t.fontFamily || 'UDデジタル教科書体 ProN') === f ? '<span class="material-symbols-rounded" style="font-size:17px;color:#4EA4FF;">check</span>' : ''}
+              </button>`).join('')}
+          </div>`;
+        sub.querySelector('#v151-txt-back')?.addEventListener('click', (e) => { e.stopPropagation(); renderDecoMain(); });
+        sub.querySelectorAll('[data-txt-font]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            applyTextChange((x) => { x.fontFamily = b.dataset.txtFont; });
+            renderDecoFonts();
+          });
+        });
+      };
+
+      const renderDecoSize = () => {
+        const sizes = [12, 14, 16, 18, 22, 26, 32, 40, 48, 64];
+        sub.innerHTML = `
+          <div class="v151-dark-sub-head">
+            <button type="button" class="v151-dark-sub-back" id="v151-txt-back"><span class="material-symbols-rounded">chevron_left</span></button>
+            <span>サイズ (${t.fontSize || 16}pt)</span><span class="w-7"></span>
+          </div>
+          <div class="p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2 pb-1">
+              <button type="button" id="v151-sz-minus" class="v151-callout-btn justify-center flex-1" style="border:1px solid #4A4A52;border-radius:6px;">－ 小さく</button>
+              <button type="button" id="v151-sz-plus" class="v151-callout-btn justify-center flex-1" style="border:1px solid #4A4A52;border-radius:6px;">＋ 大きく</button>
+            </div>
+            <div class="grid grid-cols-5 gap-1.5">
+              ${sizes.map((sz) => `
+                <button type="button" data-txt-size="${sz}" class="v151-callout-btn justify-center ${Number(t.fontSize || 16) === sz ? 'is-active' : ''}" style="border:1px solid #444;border-radius:5px;padding:6px 2px;">${sz}</button>`).join('')}
+            </div>
+          </div>`;
+        sub.querySelector('#v151-txt-back')?.addEventListener('click', (e) => { e.stopPropagation(); renderDecoMain(); });
+        sub.querySelector('#v151-sz-minus')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          applyTextChange((x) => { x.fontSize = Math.max(10, (Number(x.fontSize) || 16) - 2); });
+          renderDecoSize();
+        });
+        sub.querySelector('#v151-sz-plus')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          applyTextChange((x) => { x.fontSize = Math.min(96, (Number(x.fontSize) || 16) + 2); });
+          renderDecoSize();
+        });
+        sub.querySelectorAll('[data-txt-size]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            applyTextChange((x) => { x.fontSize = Number(b.dataset.txtSize) || 16; });
+            renderDecoSize();
+          });
+        });
+      };
+
+      const renderDecoColors = (prop) => {
+        const list = prop === 'color'
+          ? ['#1C1B1F', '#D32F2F', '#1976D2', '#2E7D32', '#ED6C02', '#7B1FA2', '#E91E63', '#00838F', '#5D4037', '#FFFFFF']
+          : ['transparent', '#FFF59D', '#FFECB3', '#E3F2FD', '#E8F5E9', '#FCE4EC', '#F3E5F5', '#ECEFF1'];
+        sub.innerHTML = `
+          <div class="v151-dark-sub-head">
+            <button type="button" class="v151-dark-sub-back" id="v151-txt-back"><span class="material-symbols-rounded">chevron_left</span></button>
+            <span>${prop === 'color' ? '文字色' : '背景色'}</span><span class="w-7"></span>
+          </div>
+          <div class="p-3 grid grid-cols-5 gap-2.5 place-items-center">
+            ${list.map((hex) => `
+              <button type="button" data-txt-clr="${hex}" title="${hex}"
+                style="width:32px;height:32px;border-radius:50%;border:2px solid ${(t[prop] || 'transparent') === hex ? '#4EA4FF' : 'rgba(255,255,255,0.4)'};background:${hex === 'transparent' ? 'linear-gradient(135deg,#fff 45%,#d32f2f 46%,#d32f2f 54%,#fff 55%)' : hex};cursor:pointer;"></button>
+            `).join('')}
+          </div>`;
+        sub.querySelector('#v151-txt-back')?.addEventListener('click', (e) => { e.stopPropagation(); renderDecoMain(); });
+        sub.querySelectorAll('[data-txt-clr]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            applyTextChange((x) => { x[prop] = b.dataset.txtClr; });
+            renderDecoColors(prop);
+          });
+        });
+      };
+
+      const renderDecoMain = () => {
+        const ck = (on) => `<span class="v151-dark-check-sq ${on ? 'is-on' : ''}">${on ? '<span class="material-symbols-rounded" style="font-size:15px;color:#fff;">check</span>' : ''}</span>`;
+        sub.innerHTML = `
+          <div class="v151-dark-sub-head"><span>文字飾り</span><span></span></div>
+          <div class="v151-dark-sub-list">
+            <button type="button" class="v151-dark-item" data-deco-nav="font">
+              <span>フォント</span>
+              <span class="v151-dark-val"><span>${v151Esc(t.fontFamily || 'UDデジタル教科書体 ProN')}</span><span class="material-symbols-rounded" style="font-size:17px;">chevron_right</span></span>
+            </button>
+            <button type="button" class="v151-dark-item" data-deco-nav="size">
+              <span>サイズ</span>
+              <span class="v151-dark-val"><span>${t.fontSize || 16}</span><span class="material-symbols-rounded" style="font-size:17px;">chevron_right</span></span>
+            </button>
+            <button type="button" class="v151-dark-item" data-deco-nav="color">
+              <span>文字色</span>
+              <span class="v151-dark-val"><span style="width:18px;height:18px;border-radius:3px;border:1px solid #888;background:${t.color || '#1C1B1F'};"></span><span class="material-symbols-rounded" style="font-size:17px;">chevron_right</span></span>
+            </button>
+            <button type="button" class="v151-dark-item" data-deco-nav="bg">
+              <span>背景色</span>
+              <span class="v151-dark-val"><span style="width:18px;height:18px;border-radius:3px;border:1px solid #888;background:${t.textBgColor && t.textBgColor !== 'transparent' ? t.textBgColor : '#333'};"></span><span class="material-symbols-rounded" style="font-size:17px;">chevron_right</span></span>
+            </button>
+            <button type="button" class="v151-dark-item" data-deco-toggle="bold"><span>太字</span>${ck(!!t.bold)}</button>
+            <button type="button" class="v151-dark-item" data-deco-toggle="italic"><span>斜体</span>${ck(!!t.italic)}</button>
+            <button type="button" class="v151-dark-item" data-deco-toggle="underline"><span>下線</span>${ck(!!t.underline)}</button>
+            <button type="button" class="v151-dark-item" data-deco-toggle="strike"><span>取り消し線</span>${ck(!!t.strike)}</button>
+          </div>`;
+        sub.querySelectorAll('[data-deco-nav]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const n = b.dataset.decoNav;
+            if (n === 'font') renderDecoFonts();
+            else if (n === 'size') renderDecoSize();
+            else if (n === 'color') renderDecoColors('color');
+            else if (n === 'bg') renderDecoColors('textBgColor');
+          });
+        });
+        sub.querySelectorAll('[data-deco-toggle]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const k = b.dataset.decoToggle;
+            applyTextChange((x) => { x[k] = !x[k]; });
+            renderDecoMain();
+          });
+        });
+      };
+
+      const renderAlignMenu = () => {
+        sub.innerHTML = `
+          <div class="v151-dark-sub-head"><span>文字の配置</span><span></span></div>
+          <div class="v151-dark-sub-list">
+            ${[
+              ['left', '左揃え'],
+              ['center', '中央揃え'],
+              ['right', '右揃え'],
+              ['horizontal-tb', '横書き'],
+              ['vertical-rl', '縦書き'],
+            ].map(([val, lbl]) => `
+              <button type="button" class="v151-dark-item" data-txt-align="${val}">
+                <span>${lbl}</span>
+                ${(t.align === val || t.writingMode === val) ? '<span class="material-symbols-rounded" style="font-size:17px;color:#4EA4FF;">check</span>' : ''}
+              </button>`).join('')}
+          </div>`;
+        sub.querySelectorAll('[data-txt-align]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const val = b.dataset.txtAlign;
+            applyTextChange((x) => {
+              if (val === 'horizontal-tb' || val === 'vertical-rl') x.writingMode = val;
+              else x.align = val;
+            });
+            sub.classList.add('hidden');
+          });
+        });
+      };
+
+      const renderBulletMenu = () => {
+        sub.innerHTML = `
+          <div class="v151-dark-sub-head"><span>箇条書き</span><span></span></div>
+          <div class="v151-dark-sub-list">
+            ${[
+              ['none', 'なし'],
+              ['dot', '・ 黒丸'],
+              ['num', '1. 番号付き'],
+              ['check', '□ チェックボックス'],
+            ].map(([val, lbl]) => `
+              <button type="button" class="v151-dark-item" data-txt-bullet="${val}"><span>${lbl}</span></button>`).join('')}
+          </div>`;
+        sub.querySelectorAll('[data-txt-bullet]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const kind = b.dataset.txtBullet;
+            applyTextChange((x) => {
+              const lines = String(x.content || '').split('\n').map((l) => l.replace(/^([・□☑]\s*|\d+\.\s*)/, ''));
+              if (kind === 'none') x.content = lines.join('\n');
+              else if (kind === 'dot') x.content = lines.map((l) => `・ ${l}`).join('\n');
+              else if (kind === 'num') x.content = lines.map((l, i) => `${i + 1}. ${l}`).join('\n');
+              else if (kind === 'check') x.content = lines.map((l) => `□ ${l}`).join('\n');
+            });
+            const ed = document.querySelector(`[data-step5-text-editor="${CSS.escape(t.id)}"]`);
+            if (ed) ed.innerText = t.content;
+            sub.classList.add('hidden');
+          });
+        });
+      };
+
+      const renderMoreMenu = () => {
+        const dictHtml = V151.userDict.slice(0, 4).map((w) => `
+          <button type="button" class="v151-dark-item" data-insert-dict="${v151Esc(w)}">
+            <span class="text-xs opacity-90">登録単語を挿入: ${v151Esc(w)}</span>
+          </button>`).join('');
+        sub.innerHTML = `
+          <div class="v151-dark-sub-head"><span>その他</span><span></span></div>
+          <div class="v151-dark-sub-list">
+            <button type="button" class="v151-dark-item" data-txt-more="convert"><span>後から変換</span></button>
+            <button type="button" class="v151-dark-item" data-txt-more="reconvert"><span>再変換</span></button>
+            <button type="button" class="v151-dark-item" data-txt-more="datetime"><span>日時を挿入</span></button>
+            <button type="button" class="v151-dark-item" data-txt-more="divider"><span>行区切りを挿入</span></button>
+            <button type="button" class="v151-dark-item" data-txt-more="register-word"><span>単語登録</span></button>
+            <button type="button" class="v151-dark-item" data-txt-more="qr"><span>QR コードを表示</span></button>
+            ${dictHtml}
+          </div>`;
+        sub.querySelectorAll('[data-insert-dict]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const word = b.dataset.insertDict;
+            applyTextChange((x) => { x.content = (x.content || '') + word; });
+            const ed = document.querySelector(`[data-step5-text-editor="${CSS.escape(t.id)}"]`);
+            if (ed) ed.innerText = t.content;
+            sub.classList.add('hidden');
+          });
+        });
+        sub.querySelectorAll('[data-txt-more]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const act = b.dataset.txtMore;
+            if (act === 'convert') {
+              sub.classList.add('hidden');
+              if (typeof openStep6OcrModal === 'function') openStep6OcrModal();
+              return;
+            }
+            if (act === 'reconvert') {
+              applyTextChange((x) => {
+                const s = String(x.content || '');
+                x.content = /[\u3041-\u3096]/.test(s)
+                  ? s.replace(/[\u3041-\u3096]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0x60))
+                  : s.replace(/[\u30A1-\u30F6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+              });
+            } else if (act === 'datetime') {
+              const ts = formatNowTimestamp(new Date()).updatedAt;
+              applyTextChange((x) => { x.content = x.content ? `${x.content} ${ts}` : ts; });
+            } else if (act === 'divider') {
+              applyTextChange((x) => { x.content = x.content ? `${x.content}\n──────────\n` : '──────────\n'; });
+            } else if (act === 'register-word') {
+              const snippet = String(t.content || '').trim();
+              if (snippet) {
+                V151.userDict = [snippet, ...V151.userDict.filter((x) => x !== snippet)];
+                v151SaveExtras();
+                v14ShowLiquidGlassAlert?.('単語を登録しました', `「${snippet.slice(0, 32)}」を単語辞書へ登録しました。`);
+              } else {
+                v14ShowLiquidGlassAlert?.('単語登録', '登録する文字を入力してから「単語登録」を選択してください。');
+              }
+            } else if (act === 'qr') {
+              sub.classList.add('hidden');
+              const txt = (t.content || '').trim() || getActiveEditorNote()?.title || 'AmiMoji ClassRoom';
+              V151.qrDataUrl = v151BuildQrDataUrl(txt);
+              const qTxt = document.getElementById('v151-qr-text');
+              if (qTxt) qTxt.textContent = txt;
+              document.getElementById('v151-qr-modal')?.classList.remove('hidden');
+              return;
+            }
+            const ed = document.querySelector(`[data-step5-text-editor="${CSS.escape(t.id)}"]`);
+            if (ed) ed.innerText = t.content;
+            sub.classList.add('hidden');
+          });
+        });
+      };
+
+      if (mode === 'deco') renderDecoMain();
+      else if (mode === 'align') renderAlignMenu();
+      else if (mode === 'bullet') renderBulletMenu();
+      else renderMoreMenu();
+
+      sub.classList.remove('hidden');
+      if (r) {
+        const left = Math.max(10, Math.min(window.innerWidth - (sub.offsetWidth || 300) - 10, r.left));
+        const top = Math.min(window.innerHeight - (sub.offsetHeight || 280) - 16, r.bottom + 8);
+        sub.style.left = `${Math.round(left)}px`;
+        sub.style.top = `${Math.round(Math.max(56, top))}px`;
+      }
+    }
+
+    function initV151Features() {
+      try {
+        // 1. 起動・ページ切替・全体表示時のみ用紙を中央配置（ズーム確定時は4隅固定のため中央に戻さない）
+        const _v151o_renderEditorAll = renderEditorAll;
+        renderEditorAll = function () {
+          const noteId = AppState.editorUi?.activeNoteId || '';
+          const pageIdx = AppState.editorUi?.activePageIndex || 0;
+          const nextKey = `${noteId}:${pageIdx}`;
+          const changed = AppState.currentView === 'editor' && nextKey !== V151.lastPaperKey;
+          if (AppState.currentView === 'editor') V151.lastPaperKey = nextKey;
+          const r = _v151o_renderEditorAll.apply(this, arguments);
+          if (changed) requestAnimationFrame(v151CenterPaperInViewport);
+          v151SyncTextTapPrompt();
+          return r;
+        };
+
+        if (typeof closeStep3NoteEditor === 'function') {
+          const _v151o_closeEd = closeStep3NoteEditor;
+          closeStep3NoteEditor = function () {
+            V151.lastPaperKey = null;
+            document.body.classList.remove('v151-presentation-mode');
+            document.getElementById('v151-fs-controls')?.classList.add('hidden');
+            document.getElementById('v151-select-callout')?.classList.add('hidden');
+            document.getElementById('v151-text-callout')?.classList.add('hidden');
+            document.getElementById('v151-select-submenu')?.classList.add('hidden');
+            document.getElementById('v151-text-submenu')?.classList.add('hidden');
+            document.getElementById('v151-text-tap-prompt')?.classList.add('hidden');
+            return _v151o_closeEd.apply(this, arguments);
+          };
+        }
+
+        if (typeof fitEditorPaperToViewport === 'function') {
+          const _v151o_fit = fitEditorPaperToViewport;
+          fitEditorPaperToViewport = function () {
+            const r = _v151o_fit.apply(this, arguments);
+            requestAnimationFrame(v151CenterPaperInViewport);
+            return r;
+          };
+        }
+
+        // 2. 全画面プレゼンテーションモード（IMG_5679）
+        const togglePresentation = (force) => {
+          const next = typeof force === 'boolean' ? force : !document.body.classList.contains('v151-presentation-mode');
+          document.body.classList.toggle('v151-presentation-mode', next);
+          AppState.editorUi.isFullscreen = next;
+          const fsCtrl = document.getElementById('v151-fs-controls');
+          const fsLaser = document.getElementById('v151-fs-laser');
+          const rightMenu = document.getElementById('editor-right-dropdown');
+          if (rightMenu) { rightMenu.classList.add('hidden'); if (typeof EditorRuntime !== 'undefined') EditorRuntime.rightMenuOpen = false; }
+          document.getElementById('v151-select-callout')?.classList.add('hidden');
+          document.getElementById('v151-text-callout')?.classList.add('hidden');
+          document.getElementById('v151-select-submenu')?.classList.add('hidden');
+          document.getElementById('v151-text-submenu')?.classList.add('hidden');
+          if (next) {
+            V151.prevTool = AppState.editorUi.activeTool || 'view';
+            if (typeof setEditorActiveTool === 'function') setEditorActiveTool('view');
+            fsCtrl?.classList.remove('hidden');
+            fsLaser?.setAttribute('aria-pressed', 'false');
+          } else {
+            fsCtrl?.classList.add('hidden');
+            fsLaser?.setAttribute('aria-pressed', 'false');
+            if (V151.prevTool && typeof setEditorActiveTool === 'function') setEditorActiveTool(V151.prevTool);
+          }
+          renderEditorToolbar?.();
+          v151SyncTextTapPrompt();
+          requestAnimationFrame(v151CenterPaperInViewport);
+        };
+
+        document.addEventListener('click', (e) => {
+          if (e.target.closest?.('#btn-editor-fullscreen, [data-v14-slot="fullscreen"], [data-right-action="fullscreen"]')) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            togglePresentation();
+          }
+        }, true);
+        document.getElementById('v151-fs-exit')?.addEventListener('click', () => togglePresentation(false));
+        document.getElementById('v151-fs-laser')?.addEventListener('click', () => {
+          const isLaser = AppState.editorUi.activeTool === 'pointer';
+          if (typeof setEditorActiveTool === 'function') setEditorActiveTool(isLaser ? 'view' : 'pointer');
+          document.getElementById('v151-fs-laser')?.setAttribute('aria-pressed', isLaser ? 'false' : 'true');
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && document.body.classList.contains('v151-presentation-mode')) {
+            e.preventDefault();
+            togglePresentation(false);
+          }
+        }, true);
+
+        // 3. 送る > OS共有シート（Web Share API）＆ メール送信
+        document.getElementById('btn-send-native-share')?.addEventListener('click', async () => {
+          const note = getActiveEditorNote();
+          const page = getActiveEditorPage();
+          if (!note || !page) return;
+          document.getElementById('step6-send-modal')?.classList.add('hidden');
+          showStep6WaitOverlay?.('共有シートを準備中...');
+          try {
+            const cv = await renderCompositePageToCanvas(page, 2.0);
+            const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
+            const pNo = (AppState.editorUi.activePageIndex || 0) + 1;
+            const fileName = `${note.title || 'AmiMoji'}_p${pNo}.png`;
+            hideStep6WaitOverlay?.();
+            if (blob && typeof File !== 'undefined' && navigator.canShare && navigator.canShare({ files: [new File([blob], fileName, { type: 'image/png' })] })) {
+              const f = new File([blob], fileName, { type: 'image/png' });
+              await navigator.share({ files: [f], title: note.title, text: 'AmiMoji ClassRoom ノート' });
+              return;
+            }
+            if (navigator.share) {
+              await navigator.share({ title: note.title || 'AmiMoji ClassRoom', text: `${note.title}（${pNo}ページ目）` });
+              return;
+            }
+            if (blob) {
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = fileName;
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+              v14ShowLiquidGlassAlert?.('共有（画像保存）', 'このブラウザではOS共有シートを直接起動できないため、PNG画像をダウンロード保存しました。');
+            }
+          } catch (err) {
+            hideStep6WaitOverlay?.();
+            if (err && err.name === 'AbortError') return;
+            console.warn('[v151 share]', err);
+          }
+        });
+
+        document.getElementById('btn-send-mail')?.addEventListener('click', () => {
+          const note = getActiveEditorNote();
+          const page = getActiveEditorPage();
+          if (!note) return;
+          document.getElementById('step6-send-modal')?.classList.add('hidden');
+          const txtBody = (page?.texts || []).map((x) => x.content || '').filter(Boolean).join('\n\n');
+          const subject = `[AmiMoji ClassRoom] ${note.title || 'ノート'}`;
+          const body = `${note.title || 'ノート'}（${(AppState.editorUi.activePageIndex || 0) + 1} / ${(note.pages || []).length} ページ）\n\n${txtBody}`;
+          const a = document.createElement('a');
+          a.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        });
+
+        // 4. ツール切替フック（文字モードのガイド制御・選択クリア）
+        if (typeof setEditorActiveTool === 'function') {
+          const _v151o_setTool = setEditorActiveTool;
+          setEditorActiveTool = function (tool) {
+            if (tool !== 'select') v151ClearAllSelection();
+            if (tool === 'text') {
+              V151.textPromptDismissed = !!(Step5State?.selectedTextId);
+            } else {
+              document.getElementById('v151-text-tap-prompt')?.classList.add('hidden');
+            }
+            const r = _v151o_setTool.apply(this, arguments);
+            v151SyncTextTapPrompt();
+            window.v151RenderSelectionOverlayUI();
+            window.v151SyncTextCallout();
+            return r;
+          };
+        }
+
+        // 5. 選ぶモード：2丸フローティングバー・ストローク＋文字＋画像の統合囲い選択・リサイズ/移動/反転/整列
+        if (typeof renderSelectFloatingBar === 'function') {
+          renderSelectFloatingBar = function (host) {
+            const selMode = AppState.editorUi.selectMode === 'rect' ? 'rect' : 'lasso';
+            host.innerHTML = `
+              <div class="v151-eraser-pill pointer-events-auto" role="toolbar" aria-label="選択方法切替">
+                <button type="button" class="v151-eraser-circle ${selMode === 'lasso' ? 'is-active' : ''}" data-step4-select-mode="lasso" title="投げ縄選択">
+                  <span class="material-symbols-outlined" style="font-size:21px;color:#333;">lasso_select</span>
+                </button>
+                <button type="button" class="v151-eraser-circle ${selMode === 'rect' ? 'is-active' : ''}" data-step4-select-mode="rect" title="矩形選択">
+                  <span class="material-symbols-outlined" style="font-size:21px;color:#333;">select</span>
+                </button>
+              </div>`;
+            host.querySelectorAll('[data-step4-select-mode]').forEach((btn) => {
+              btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                AppState.editorUi.selectMode = btn.dataset.step4SelectMode;
+                saveState();
+                renderStep4Subbar();
+              });
+            });
+          };
+        }
+
+        if (typeof renderStep4Overlay === 'function') {
+          const _v151o_renderOverlay = renderStep4Overlay;
+          renderStep4Overlay = function () {
+            const origGetBounds = typeof getSelectedStrokesBounds === 'function' ? getSelectedStrokesBounds : null;
+            if (origGetBounds) getSelectedStrokesBounds = () => null;
+            try {
+              return _v151o_renderOverlay.apply(this, arguments);
+            } finally {
+              if (origGetBounds) getSelectedStrokesBounds = origGetBounds;
+            }
+          };
+        }
+
+        if (typeof clearStrokeSelection === 'function') {
+          const _v151o_clearSel = clearStrokeSelection;
+          clearStrokeSelection = function () {
+            v151ClearAllSelection();
+            const r = _v151o_clearSel.apply(this, arguments);
+            window.v151RenderSelectionOverlayUI();
+            return r;
+          };
+        }
+
+        if (typeof handleStep4PointerDown === 'function') {
+          const _v151o_s4Down = handleStep4PointerDown;
+          handleStep4PointerDown = function (e) {
+            if (AppState.editorUi?.activeTool === 'select') {
+              document.getElementById('v151-select-submenu')?.classList.add('hidden');
+              if (e.target.closest?.('.v151-sel-box, #v151-select-callout, #v151-select-submenu')) return;
+              V151.sel.textIds = [];
+              V151.sel.imageIds = [];
+              if (Step4State) Step4State.selectedStrokeIds = [];
+              document.getElementById('v151-select-callout')?.classList.add('hidden');
+            }
+            return _v151o_s4Down.apply(this, arguments);
+          };
+        }
+
+        if (typeof finalizeSelectionArea === 'function') {
+          const _v151o_finalizeSel = finalizeSelectionArea;
+          finalizeSelectionArea = function () {
+            const page = getActiveEditorPage();
+            const selMode = AppState.editorUi?.selectMode === 'rect' ? 'rect' : 'lasso';
+            const poly = Step4State?.lassoPoints ? [...Step4State.lassoPoints] : [];
+            const rect = Step4State?.selectRect ? { ...Step4State.selectRect } : null;
+
+            _v151o_finalizeSel.apply(this, arguments);
+
+            const hitTextIds = [];
+            const hitImageIds = [];
+            const L = typeof v4EnsureLayers === 'function' && page ? v4EnsureLayers(page) : null;
+            const isLocked = (obj) => L && typeof v4LayerOf === 'function' && L[v4LayerOf(obj)]?.locked;
+            const isHidden = (obj) => L && typeof v4LayerOf === 'function' && L[v4LayerOf(obj)]?.visible === false;
+
+            if (page && selMode === 'lasso' && poly.length >= 3) {
+              const rectHitPoly = (x, y, w, h) => {
+                const pts = [[x + w / 2, y + h / 2], [x + 4, y + 4], [x + w - 4, y + 4], [x + 4, y + h - 4], [x + w - 4, y + h - 4]];
+                return pts.some(([px, py]) => isPointInPolygon(px, py, poly));
+              };
+              (page.texts || []).forEach((t) => {
+                if (isLocked(t) || isHidden(t)) return;
+                if (rectHitPoly(t.x || 40, t.y || 40, t.width || 220, t.height || 84)) hitTextIds.push(t.id);
+              });
+              (page.images || []).forEach((im) => {
+                if (isLocked(im) || isHidden(im)) return;
+                if (rectHitPoly(im.x ?? 40, im.y ?? 40, im.width ?? 200, im.height ?? 150)) hitImageIds.push(im.id);
+              });
+            } else if (page && rect) {
+              const rxMin = Math.min(rect.x1, rect.x2);
+              const rxMax = Math.max(rect.x1, rect.x2);
+              const ryMin = Math.min(rect.y1, rect.y2);
+              const ryMax = Math.max(rect.y1, rect.y2);
+              if (rxMax - rxMin > 3 || ryMax - ryMin > 3) {
+                const intersects = (x, y, w, h) => x <= rxMax && x + w >= rxMin && y <= ryMax && y + h >= ryMin;
+                (page.texts || []).forEach((t) => {
+                  if (isLocked(t) || isHidden(t)) return;
+                  if (intersects(t.x || 40, t.y || 40, t.width || 220, t.height || 84)) hitTextIds.push(t.id);
+                });
+                (page.images || []).forEach((im) => {
+                  if (isLocked(im) || isHidden(im)) return;
+                  if (intersects(im.x ?? 40, im.y ?? 40, im.width ?? 200, im.height ?? 150)) hitImageIds.push(im.id);
+                });
+              }
+            }
+
+            // タップのみで選択対象を探す（囲みが極小のとき）
+            if (
+              page &&
+              (Step4State?.selectedStrokeIds?.length || 0) === 0 &&
+              hitTextIds.length === 0 &&
+              hitImageIds.length === 0 &&
+              (poly.length >= 1 || rect)
+            ) {
+              const tapPt = poly[0] || { x: rect.x1, y: rect.y1 };
+              for (let i = (page.texts || []).length - 1; i >= 0; i--) {
+                const t = page.texts[i];
+                if (isLocked(t) || isHidden(t)) continue;
+                const tx = t.x || 40, ty = t.y || 40, tw = t.width || 220, th = t.height || 84;
+                if (tapPt.x >= tx && tapPt.x <= tx + tw && tapPt.y >= ty && tapPt.y <= ty + th) {
+                  hitTextIds.push(t.id);
+                  break;
+                }
+              }
+              if (!hitTextIds.length) {
+                for (let i = (page.images || []).length - 1; i >= 0; i--) {
+                  const im = page.images[i];
+                  if (isLocked(im) || isHidden(im)) continue;
+                  const ix = im.x ?? 40, iy = im.y ?? 40, iw = im.width ?? 200, ih = im.height ?? 150;
+                  if (tapPt.x >= ix && tapPt.x <= ix + iw && tapPt.y >= iy && tapPt.y <= iy + ih) {
+                    hitImageIds.push(im.id);
+                    break;
+                  }
+                }
+              }
+              if (!hitTextIds.length && !hitImageIds.length) {
+                for (let i = (page.strokes || []).length - 1; i >= 0; i--) {
+                  const st = page.strokes[i];
+                  if (isLocked(st) || isHidden(st)) continue;
+                  if (typeof isStrokeHitByPoint === 'function' && isStrokeHitByPoint(st, tapPt.x, tapPt.y, 12)) {
+                    Step4State.selectedStrokeIds = [st.id];
+                    break;
+                  }
+                }
+              }
+            }
+
+            // groupId を持つ要素が選ばれたら同グループを自動展開
+            if (page) {
+              const grpIds = new Set();
+              const sSel = new Set(Step4State?.selectedStrokeIds || []);
+              const tSel = new Set(hitTextIds);
+              const iSel = new Set(hitImageIds);
+              (page.strokes || []).forEach((s) => { if (sSel.has(s.id) && s.groupId) grpIds.add(s.groupId); });
+              (page.texts || []).forEach((t) => { if (tSel.has(t.id) && t.groupId) grpIds.add(t.groupId); });
+              (page.images || []).forEach((im) => { if (iSel.has(im.id) && im.groupId) grpIds.add(im.groupId); });
+              if (grpIds.size > 0) {
+                (page.strokes || []).forEach((s) => { if (!isLocked(s) && grpIds.has(s.groupId)) sSel.add(s.id); });
+                (page.texts || []).forEach((t) => { if (!isLocked(t) && grpIds.has(t.groupId)) tSel.add(t.id); });
+                (page.images || []).forEach((im) => { if (!isLocked(im) && grpIds.has(im.groupId)) iSel.add(im.id); });
+                if (Step4State) Step4State.selectedStrokeIds = [...sSel];
+                hitTextIds.splice(0, hitTextIds.length, ...tSel);
+                hitImageIds.splice(0, hitImageIds.length, ...iSel);
+              }
+            }
+
+            V151.sel.textIds = hitTextIds;
+            V151.sel.imageIds = hitImageIds;
+            window.v151RenderSelectionOverlayUI();
+          };
+        }
+
+        // 統一選択ドラッグ／リサイズ（ストローク＋テキスト＋画像を一括スケーリング）
+        window.addEventListener('pointermove', (e) => {
+          const op = V151.selOp;
+          if (!op) return;
+          const page = getActiveEditorPage();
+          if (!page) return;
+          const zoom = AppState.editorUi?.zoom || 1.0;
+          const dx = (e.clientX - op.startX) / zoom;
+          const dy = (e.clientY - op.startY) / zoom;
+          if (Math.hypot(dx, dy) > 1.2) op.didChange = true;
+
+          const ob = op.origBounds;
+          if (op.mode === 'move') {
+            v151TransformSelectionItems((k, obj) => {
+              if (k === 'stroke') {
+                const snap = op.snapStrokes.get(obj.id);
+                if (snap) obj.points = snap.points.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy }));
+              } else if (k === 'text') {
+                const snap = op.snapTexts.get(obj.id);
+                if (snap) { obj.x = snap.x + dx; obj.y = snap.y + dy; }
+              } else if (k === 'image') {
+                const snap = op.snapImages.get(obj.id);
+                if (snap) { obj.x = snap.x + dx; obj.y = snap.y + dy; }
+              }
+            });
+          } else {
+            let nl = ob.minX, nt = ob.minY, nr = ob.maxX, nb = ob.maxY;
+            if (op.mode === 'prop') {
+              const cx = (ob.minX + ob.maxX) / 2;
+              const cy = (ob.minY + ob.maxY) / 2;
+              const anchorX = op.dir === 'prop-se' ? ob.minX : ob.maxX;
+              const anchorY = op.dir === 'prop-se' ? ob.minY : ob.maxY;
+              const curW = op.dir === 'prop-se' ? (ob.width + dx) : (ob.width - dx);
+              const curH = op.dir === 'prop-se' ? (ob.height + dy) : (ob.height - dy);
+              const ratio = Math.max(0.18, Math.min(6, Math.max(curW / Math.max(12, ob.width), curH / Math.max(12, ob.height))));
+              const rw = ob.width * ratio;
+              const rh = ob.height * ratio;
+              if (op.dir === 'prop-se') { nl = anchorX; nr = anchorX + rw; nt = anchorY; nb = anchorY + rh; }
+              else { nr = anchorX; nl = anchorX - rw; nb = anchorY; nt = anchorY - rh; }
+              void cx; void cy;
+            } else {
+              const d = op.dir;
+              if (d.includes('w')) nl = Math.min(ob.maxX - 18, ob.minX + dx);
+              if (d.includes('e')) nr = Math.max(ob.minX + 18, ob.maxX + dx);
+              if (d.includes('n')) nt = Math.min(ob.maxY - 18, ob.minY + dy);
+              if (d.includes('s')) nb = Math.max(ob.minY + 18, ob.maxY + dy);
+            }
+            const sx = (nr - nl) / Math.max(1, ob.width);
+            const sy = (nb - nt) / Math.max(1, ob.height);
+            const sAvg = (Math.abs(sx) + Math.abs(sy)) / 2;
+
+            v151TransformSelectionItems((k, obj) => {
+              if (k === 'stroke') {
+                const snap = op.snapStrokes.get(obj.id);
+                if (!snap) return;
+                obj.points = snap.points.map((p) => ({
+                  ...p,
+                  x: nl + (p.x - ob.minX) * sx,
+                  y: nt + (p.y - ob.minY) * sy,
+                }));
+                obj.width = Math.max(0.8, Math.min(48, snap.width * sAvg));
+              } else if (k === 'text') {
+                const snap = op.snapTexts.get(obj.id);
+                if (!snap) return;
+                obj.x = nl + (snap.x - ob.minX) * sx;
+                obj.y = nt + (snap.y - ob.minY) * sy;
+                obj.width = Math.max(36, snap.w * sx);
+                obj.height = Math.max(24, snap.h * sy);
+                obj.fontSize = Math.max(8, Math.min(96, Math.round(snap.fontSize * sAvg * 10) / 10));
+              } else if (k === 'image') {
+                const snap = op.snapImages.get(obj.id);
+                if (!snap) return;
+                obj.x = nl + (snap.x - ob.minX) * sx;
+                obj.y = nt + (snap.y - ob.minY) * sy;
+                obj.width = Math.max(24, snap.w * sx);
+                obj.height = Math.max(24, snap.h * sy);
+              }
+            });
+          }
+
+          V6.skipHeavyInRender = true;
+          try { renderEditorCanvas(); } finally { V6.skipHeavyInRender = false; }
+          window.v151RescaleObjectsLayerDom(zoom);
+          window.v151PositionSelectCallout();
+        }, true);
+
+        const finishUnifiedTransform = () => {
+          const op = V151.selOp;
+          if (!op) return;
+          V151.selOp = null;
+          if (op.didChange) {
+            if (op.preSnapshot) pushEditorUndoSnapshot(op.preSnapshot);
+            const note = getActiveEditorNote();
+            if (note) note.updatedAt = formatNowTimestamp(new Date()).updatedAt;
+            saveState();
+          }
+          renderEditorCanvas();
+        };
+        window.addEventListener('pointerup', finishUnifiedTransform, true);
+        window.addEventListener('pointercancel', finishUnifiedTransform, true);
+
+        document.querySelectorAll('#v151-select-callout [data-sel-act]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const act = b.dataset.selAct;
+            document.getElementById('v151-select-submenu')?.classList.add('hidden');
+            if (act === 'copy') v151CopySelection();
+            else if (act === 'cut') { if (v151CopySelection()) v151DeleteSelection(); }
+            else if (act === 'paste') v151PasteSelection();
+            else if (act === 'delete') v151DeleteSelection();
+          });
+        });
+        document.querySelectorAll('#v151-select-callout [data-sel-sub]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            v151OpenSelectSubmenu(b.dataset.selSub, b);
+          });
+        });
+
+        // 6. 文字モード：案内プロンプト消去・5丸ピル・黒コールアウト・QRモーダル
+        if (typeof handleStep5PointerDown === 'function') {
+          const _v151o_s5Down = handleStep5PointerDown;
+          handleStep5PointerDown = function () {
+            V151.textPromptDismissed = true;
+            document.getElementById('v151-text-tap-prompt')?.classList.add('hidden');
+            return _v151o_s5Down.apply(this, arguments);
+          };
+        }
+
+        if (typeof renderStep5TextSubbar === 'function') {
+          const _v151o_textSub = renderStep5TextSubbar;
+          renderStep5TextSubbar = function () {
+            _v151o_textSub.apply(this, arguments);
+            const host = document.getElementById('editor-floating-subbar-host');
+            const t = typeof getSelectedTextObj === 'function' ? getSelectedTextObj() : null;
+            if (!host || AppState.editorUi?.activeTool !== 'text') return;
+            const boxStyle = typeof getNormalizedBoxStyle === 'function' ? getNormalizedBoxStyle(t) : 'transparent';
+            const isVert = (t ? t.writingMode : Step5State?.defaultStyle?.writingMode) === 'vertical-rl';
+
+            host.innerHTML = `
+              <div class="v151-eraser-pill pointer-events-auto" role="toolbar" aria-label="文字モード書式">
+                <button type="button" class="v151-eraser-circle ${boxStyle === 'transparent' ? 'is-active' : ''}" data-v151-tstyle="transparent" title="標準テキスト">
+                  <span style="font-family:serif;font-size:22px;color:#222;">T</span>
+                </button>
+                <button type="button" class="v151-eraser-circle ${boxStyle === 'bordered' ? 'is-active' : ''}" data-v151-tstyle="bordered" title="枠付きテキスト">
+                  <span style="font-family:serif;font-size:17px;border:1.4px solid #333;padding:1px 5px;border-radius:2px;color:#222;">T</span>
+                </button>
+                <button type="button" class="v151-eraser-circle ${boxStyle === 'sticky' ? 'is-active' : ''}" data-v151-tstyle="sticky" title="付箋メモ">
+                  <span style="width:20px;height:20px;background:#FFF176;border:1px solid #C8B428;border-radius:2px;display:inline-flex;align-items:center;justify-content:center;font-family:serif;font-size:14px;color:#222;">T</span>
+                </button>
+                <button type="button" class="v151-eraser-circle ${isVert ? 'is-active' : ''}" id="v151-btn-tvert" title="縦書き / 横書き切替">
+                  <span class="material-symbols-outlined" style="font-size:20px;color:#333;">${isVert ? 'text_rotation_down' : 'format_textdirection_l_to_r'}</span>
+                </button>
+                <button type="button" class="v151-eraser-circle" id="v151-btn-tfont-quick" title="フォント・文字飾り">
+                  <span style="font-size:15px;font-weight:700;color:#C83232;">Aa</span>
+                </button>
+              </div>`;
+
+            host.querySelectorAll('[data-v151-tstyle]').forEach((btn) => {
+              btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const st = btn.dataset.v151Tstyle;
+                if (t) {
+                  pushEditorUndoSnapshot();
+                  t.boxStyle = st;
+                  t.isSticky = st === 'sticky';
+                  saveState();
+                  renderEditorCanvas();
+                } else if (Step5State?.defaultStyle) {
+                  Step5State.defaultStyle.boxStyle = st;
+                }
+                renderStep5TextSubbar();
+              });
+            });
+            host.querySelector('#v151-btn-tvert')?.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const nextMode = isVert ? 'horizontal-tb' : 'vertical-rl';
+              if (t) {
+                pushEditorUndoSnapshot();
+                t.writingMode = nextMode;
+                saveState();
+                renderEditorCanvas();
+              } else if (Step5State?.defaultStyle) {
+                Step5State.defaultStyle.writingMode = nextMode;
+              }
+              renderStep5TextSubbar();
+            });
+            host.querySelector('#v151-btn-tfont-quick')?.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (t) v151OpenTextSubmenu('deco', e.currentTarget);
+              else v14ShowLiquidGlassAlert?.('文字飾り', 'キャンバスをタップしてテキストボックスを作成または選択してください。');
+            });
+          };
+        }
+
+        document.querySelectorAll('#v151-text-callout [data-txt-act]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const act = b.dataset.txtAct;
+            const page = getActiveEditorPage();
+            const t = typeof getSelectedTextObj === 'function' ? getSelectedTextObj() : null;
+            document.getElementById('v151-text-submenu')?.classList.add('hidden');
+            if (!page || !t) return;
+            const selStr = window.getSelection?.().toString() || '';
+            if (act === 'copy') {
+              V151.textClipboard = selStr ? { kind: 'string', text: selStr } : { kind: 'box', data: deepClone(t) };
+              navigator.clipboard?.writeText?.(selStr || t.content || '').catch(() => {});
+            } else if (act === 'cut') {
+              if (selStr) {
+                V151.textClipboard = { kind: 'string', text: selStr };
+                pushEditorUndoSnapshot();
+                t.content = String(t.content || '').replace(selStr, '');
+              } else {
+                V151.textClipboard = { kind: 'box', data: deepClone(t) };
+                pushEditorUndoSnapshot();
+                page.texts = (page.texts || []).filter((x) => x.id !== t.id);
+                Step5State.selectedTextId = null;
+              }
+              saveState();
+              renderEditorCanvas();
+            } else if (act === 'paste') {
+              if (V151.textClipboard?.kind === 'string') {
+                pushEditorUndoSnapshot();
+                t.content = (t.content || '') + V151.textClipboard.text;
+              } else if (V151.textClipboard?.kind === 'box') {
+                pushEditorUndoSnapshot();
+                const cp = deepClone(V151.textClipboard.data);
+                cp.id = generateId('txt');
+                cp.x = (cp.x || 40) + 22;
+                cp.y = (cp.y || 40) + 22;
+                page.texts.push(cp);
+                Step5State.selectedTextId = cp.id;
+              } else {
+                navigator.clipboard?.readText?.().then((txt) => {
+                  if (!txt) return;
+                  pushEditorUndoSnapshot();
+                  t.content = (t.content || '') + txt;
+                  saveState();
+                  renderEditorCanvas();
+                }).catch(() => {});
+                return;
+              }
+              saveState();
+              renderEditorCanvas();
+            } else if (act === 'delete') {
+              pushEditorUndoSnapshot();
+              page.texts = (page.texts || []).filter((x) => x.id !== t.id);
+              Step5State.selectedTextId = null;
+              saveState();
+              renderEditorCanvas();
+            }
+          });
+        });
+
+        document.querySelectorAll('#v151-text-callout [data-txt-sub]').forEach((b) => {
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            v151OpenTextSubmenu(b.dataset.txtSub, b);
+          });
+        });
+
+        document.getElementById('v151-qr-close')?.addEventListener('click', () => {
+          document.getElementById('v151-qr-modal')?.classList.add('hidden');
+        });
+        document.getElementById('v151-qr-modal')?.addEventListener('click', (e) => {
+          if (e.target.id === 'v151-qr-modal') e.target.classList.add('hidden');
+        });
+        document.getElementById('v151-qr-insert')?.addEventListener('click', () => {
+          document.getElementById('v151-qr-modal')?.classList.add('hidden');
+          if (V151.qrDataUrl && typeof v4PlaceImageOnActivePage === 'function') {
+            v4PlaceImageOnActivePage(V151.qrDataUrl, 160, 160);
+          }
+        });
+
+        document.addEventListener('click', (e) => {
+          if (!e.target.closest?.('#v151-select-callout, #v151-select-submenu')) {
+            document.getElementById('v151-select-submenu')?.classList.add('hidden');
+          }
+          if (!e.target.closest?.('#v151-text-callout, #v151-text-submenu')) {
+            document.getElementById('v151-text-submenu')?.classList.add('hidden');
+          }
+        });
+
+        document.getElementById('editor-viewport')?.addEventListener('scroll', () => {
+          if (AppState.editorUi?.activeTool === 'select' && v151HasAnySelection()) window.v151PositionSelectCallout();
+          if (AppState.editorUi?.activeTool === 'text' && Step5State?.selectedTextId) window.v151SyncTextCallout();
+        }, { passive: true });
+
+        // 7. 最近使ったノート ポップオーバー（IMG_5693 準拠）
+        window.v16ToggleTabHistoryMenu = function (anchorBtn) {
+          const menu = document.getElementById('v16-tab-history-menu');
+          if (!menu) return;
+          const willShow = menu.classList.contains('hidden');
+          if (!willShow) { menu.classList.add('hidden'); return; }
+
+          menu.classList.add('v151-recent-pop');
+          if (!Array.isArray(AppState.editorUi.dismissedRecentIds)) AppState.editorUi.dismissedRecentIds = [];
+          const dismissed = new Set(AppState.editorUi.dismissedRecentIds);
+          const recent = [...(AppState.notes || [])]
+            .filter((n) => !dismissed.has(n.id))
+            .sort((a, b) => (b.updatedMs || parseUpdatedAt(b.updatedAt)) - (a.updatedMs || parseUpdatedAt(a.updatedAt)))
+            .slice(0, 12);
+
+          menu.innerHTML = `<div class="v151-recent-head"><span>最近使ったノート</span></div><div class="v151-recent-list"></div>`;
+          const list = menu.querySelector('.v151-recent-list');
+          if (!recent.length) {
+            list.innerHTML = '<div class="px-4 py-4 text-xs text-center text-gray-500">最近使ったノートはありません</div>';
+          } else {
+            recent.forEach((n) => {
+              const isShared = !!(n.isSharedLesson || n.shared || n.folderId === 'sharedbox');
+              const row = document.createElement('div');
+              row.className = 'v151-recent-row';
+              row.innerHTML = `
+                <button type="button" class="v151-recent-rm" title="履歴から閉じる" aria-label="履歴から削除">
+                  <span class="material-symbols-outlined" style="font-size:17px;">cancel</span>
+                </button>
+                <span class="flex-1 truncate">${v151Esc(n.title || '無題のノート')}</span>
+                ${isShared ? '<span class="material-symbols-outlined" style="font-size:18px;color:#AEAEB6;">group</span>' : ''}
+              `;
+              row.querySelector('.v151-recent-rm')?.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                if (!AppState.editorUi.dismissedRecentIds.includes(n.id)) AppState.editorUi.dismissedRecentIds.push(n.id);
+                saveState();
+                row.remove();
+              });
+              row.addEventListener('click', () => {
+                menu.classList.add('hidden');
+                openNoteEditor(n.id);
+              });
+              list.appendChild(row);
+            });
+          }
+
+          if (anchorBtn) {
+            const br = anchorBtn.getBoundingClientRect();
+            menu.style.top = `${Math.round(br.bottom + 8)}px`;
+            menu.style.right = `${Math.max(8, Math.round(window.innerWidth - br.right - 2))}px`;
+            menu.style.left = 'auto';
+          }
+          menu.classList.remove('hidden');
+        };
+
+        // 8. アカウント情報モーダル（IMG_5695 準拠）
+        window.v151OpenAccountModal = function () {
+          const modal = document.getElementById('v151-account-modal');
+          if (!modal) return;
+          const schoolEl = document.getElementById('v151-acc-school');
+          const uidEl = document.getElementById('v151-acc-userid');
+          const nameEl = document.getElementById('v151-acc-name');
+          const actBtn = document.getElementById('v151-acc-logout');
+          const u = typeof V15 !== 'undefined' ? V15.user : null;
+
+          if (schoolEl) schoolEl.textContent = u ? 'AmiMoji ClassRoom（Cloud）' : 'AmiMoji ClassRoom（Personal）';
+          if (uidEl) uidEl.textContent = u?.email || u?.uid || '未ログイン（ゲスト）';
+          if (nameEl) nameEl.textContent = u?.displayName || AppState.user?.displayName || 'ゲストユーザー';
+          if (actBtn) {
+            actBtn.textContent = u ? '強制的にログアウトする' : 'Google でログインする';
+            actBtn.style.color = u ? '#D9383A' : '#1F1F23';
+          }
+          modal.classList.remove('hidden');
+        };
+        document.getElementById('v151-acc-close')?.addEventListener('click', () => {
+          document.getElementById('v151-account-modal')?.classList.add('hidden');
+        });
+        document.getElementById('v151-account-modal')?.addEventListener('click', (e) => {
+          if (e.target.id === 'v151-account-modal') e.target.classList.add('hidden');
+        });
+        document.getElementById('v151-acc-logout')?.addEventListener('click', () => {
+          document.getElementById('v151-account-modal')?.classList.add('hidden');
+          const u = typeof V15 !== 'undefined' ? V15.user : null;
+          if (u) document.getElementById('step6-logout-modal')?.classList.remove('hidden');
+          else if (typeof v15ShowLoginScreen === 'function') v15ShowLoginScreen();
+        });
+
+        // 9. ホーム 新規ノート作成 プリセット＆テンプレートモーダル（IMG_5697 準拠）
+        const NN_PAPERS = [
+          {
+            sec: '白紙・カラー用紙',
+            items: [
+              { id: 'plain-p', label: '白紙（縦）', template: 'plain', color: '#FFFFFF', orientation: 'portrait', spec: '標準ノート縦（600×840）' },
+              { id: 'plain-l', label: '白紙（横）', template: 'plain', color: '#FFFFFF', orientation: 'landscape', spec: '標準ノート横（840×600）' },
+              { id: 'cream-p', label: 'クリーム（縦）', template: 'plain', color: '#FFFDF2', orientation: 'portrait', spec: '目に優しいクリーム紙・縦' },
+              { id: 'cream-l', label: 'クリーム（横）', template: 'plain', color: '#FFFDF2', orientation: 'landscape', spec: '目に優しいクリーム紙・横' },
+              { id: 'blue-p', label: 'ライトブルー（縦）', template: 'plain', color: '#F0F7FF', orientation: 'portrait', spec: 'ライトブルー紙・縦' },
+              { id: 'green-p', label: 'ライトグリーン（縦）', template: 'plain', color: '#F4FAF4', orientation: 'portrait', spec: 'ライトグリーン紙・縦' },
+            ],
+          },
+          {
+            sec: '罫線・方眼・原稿用紙',
+            items: [
+              { id: 'ruled', label: '横罫（標準）', template: 'ruled', color: '#FFFFFF', orientation: 'portrait', spec: '28px幅 横罫線＋左マージン' },
+              { id: 'ruled-w', label: '横罫（ワイド）', template: 'ruled-wide', color: '#FFFFFF', orientation: 'portrait', spec: '34px幅 ワイド横罫線' },
+              { id: 'grid', label: '5mm 方眼', template: 'grid', color: '#FFFFFF', orientation: 'portrait', spec: '5mm等間隔 方眼用紙' },
+              { id: 'dot', label: 'ドット方眼', template: 'dot', color: '#FFFFFF', orientation: 'portrait', spec: '24pxドット方眼' },
+              { id: 'split', label: '2分割ノート', template: 'split', color: '#FFFFFF', orientation: 'portrait', spec: '左右2分割比較ノート' },
+              { id: 'genko', label: '原稿用紙（縦）', template: 'genko', color: '#FFFDF8', orientation: 'portrait', spec: '縦書き原稿用紙マス目' },
+              { id: 'music', label: '五線譜', template: 'music', color: '#FFFFFF', orientation: 'landscape', spec: '横向き五線譜ノート' },
+            ],
+          },
+        ];
+
+        const NN_TEMPLATES = [
+          {
+            sec: '授業・学習テンプレート',
+            items: [
+              {
+                id: 'tpl-lesson', label: '授業ノート（めあて・まとめ）', titlePrefix: '授業ノート',
+                template: 'ruled', color: '#FFFFFF', orientation: 'portrait', spec: '単元名・めあて・板書・まとめ欄',
+                initialTexts: [
+                  { x: 40, y: 36, width: 520, height: 50, content: '単元名：　　　　　　　　　　日付：', fontSize: 16, bold: true, boxStyle: 'bordered' },
+                  { x: 40, y: 102, width: 520, height: 74, content: '◎ 今日のめあて\n', fontSize: 15, bold: true, boxStyle: 'sticky', bgColor: '#FFF8D6' },
+                  { x: 40, y: 650, width: 520, height: 120, content: '★ 本時のまとめ・気づき\n', fontSize: 15, bold: true, boxStyle: 'bordered' },
+                ],
+              },
+              {
+                id: 'tpl-lab', label: '実験・観察レポート', titlePrefix: '実験レポート',
+                template: 'grid', color: '#FFFFFF', orientation: 'portrait', spec: '課題・予想・結果・考察フレーム',
+                initialTexts: [
+                  { x: 40, y: 36, width: 520, height: 56, content: '実験テーマ：', fontSize: 17, bold: true, boxStyle: 'bordered' },
+                  { x: 40, y: 112, width: 250, height: 160, content: '【予想】\n', fontSize: 14, boxStyle: 'bordered' },
+                  { x: 310, y: 112, width: 250, height: 160, content: '【方法・道具】\n', fontSize: 14, boxStyle: 'bordered' },
+                  { x: 40, y: 580, width: 520, height: 190, content: '【考察・結論】\n', fontSize: 15, boxStyle: 'bordered' },
+                ],
+              },
+              {
+                id: 'tpl-vocab', label: '単語・用語まとめ（2分割）', titlePrefix: '用語まとめ',
+                template: 'split', color: '#FFFFFF', orientation: 'portrait', spec: '左に用語・右に意味を書ける2分割',
+                initialTexts: [
+                  { x: 44, y: 34, width: 240, height: 34, content: '用語・キーワード', fontSize: 15, bold: true },
+                  { x: 320, y: 34, width: 240, height: 34, content: '意味・ポイント', fontSize: 15, bold: true },
+                ],
+              },
+              {
+                id: 'tpl-read', label: '読書・資料メモ', titlePrefix: '読書メモ',
+                template: 'ruled-wide', color: '#FFFDF2', orientation: 'portrait', spec: '引用と考えを整理する学習メモ',
+                initialTexts: [
+                  { x: 44, y: 34, width: 512, height: 50, content: '書籍・資料名：', fontSize: 16, bold: true, boxStyle: 'bordered' },
+                  { x: 44, y: 108, width: 512, height: 220, content: '■ 大切な引用・キーワード\n', fontSize: 14, boxStyle: 'sticky', bgColor: '#FFF59D' },
+                  { x: 44, y: 360, width: 512, height: 340, content: '■ 自分の考え・感想\n', fontSize: 14 },
+                ],
+              },
+              {
+                id: 'tpl-reflect', label: '振り返りシート', titlePrefix: '振り返り',
+                template: 'plain', color: '#F0F7FF', orientation: 'portrait', spec: 'できたこと・課題・次やること',
+                initialTexts: [
+                  { x: 40, y: 40, width: 520, height: 220, content: '✅ よくできたこと (Keep)\n', fontSize: 15, bold: true, boxStyle: 'bordered' },
+                  { x: 40, y: 290, width: 520, height: 220, content: '⚠️ 課題・質問したいこと (Problem)\n', fontSize: 15, bold: true, boxStyle: 'bordered' },
+                  { x: 40, y: 540, width: 520, height: 220, content: '🚀 次にチャレンジすること (Try)\n', fontSize: 15, bold: true, boxStyle: 'bordered' },
+                ],
+              },
+              {
+                id: 'tpl-meeting', label: 'ミーティング議事録', titlePrefix: '議事録',
+                template: 'dot', color: '#FFFFFF', orientation: 'landscape', spec: '横長フォーマットの議題・TODO管理',
+                initialTexts: [
+                  { x: 40, y: 36, width: 760, height: 50, content: '日時：　　　　　参加者：　　　　　議題：', fontSize: 15, bold: true, boxStyle: 'bordered' },
+                  { x: 40, y: 110, width: 470, height: 420, content: '● 話し合った内容\n', fontSize: 14, boxStyle: 'bordered' },
+                  { x: 530, y: 110, width: 270, height: 420, content: '☑ 決定事項・TODO\n□ ', fontSize: 14, boxStyle: 'sticky', bgColor: '#FFF59D' },
+                ],
+              },
+            ],
+          },
+        ];
+
+        const drawNnThumb = (cv, item) => {
+          const isLand = item.orientation === 'landscape';
+          cv.width = isLand ? 148 : 106;
+          cv.height = isLand ? 106 : 148;
+          const ctx = cv.getContext('2d');
+          if (!ctx) return;
+          const lw = isLand ? 840 : 600;
+          const lh = isLand ? 600 : 840;
+          ctx.save();
+          ctx.scale(cv.width / lw, cv.height / lh);
+          if (typeof renderPaperTemplate === 'function') {
+            renderPaperTemplate(ctx, { paper: { template: item.template, color: item.color, orientation: item.orientation } }, lw, lh);
+          } else {
+            ctx.fillStyle = item.color || '#FFFFFF';
+            ctx.fillRect(0, 0, lw, lh);
+          }
+          if (Array.isArray(item.initialTexts)) {
+            item.initialTexts.forEach((t) => {
+              ctx.save();
+              ctx.fillStyle = t.boxStyle === 'sticky' ? (t.bgColor || '#FFF59D') : (t.boxStyle === 'bordered' ? 'rgba(255,255,255,0.92)' : 'transparent');
+              if (t.boxStyle === 'sticky' || t.boxStyle === 'bordered') {
+                ctx.fillRect(t.x, t.y, t.width, t.height);
+                ctx.strokeStyle = t.boxStyle === 'sticky' ? 'rgba(190,160,30,0.6)' : '#8E8E96';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(t.x, t.y, t.width, t.height);
+              }
+              ctx.fillStyle = '#3A3A44';
+              ctx.fillRect(t.x + 18, t.y + 18, Math.min(t.width - 36, 220), 16);
+              ctx.restore();
+            });
+          }
+          ctx.restore();
+        };
+
+        const renderNewNoteModalBody = () => {
+          const body = document.getElementById('v151-nn-body');
+          const footSpec = document.getElementById('v151-nn-spec');
+          if (!body) return;
+          document.querySelectorAll('#v151-nn-tabs [data-nn-tab]').forEach((b) => {
+            const on = b.dataset.nnTab === V151.nnTab;
+            b.classList.toggle('is-active', on);
+            b.setAttribute('aria-selected', on ? 'true' : 'false');
+          });
+
+          const groups = V151.nnTab === 'template' ? NN_TEMPLATES : NN_PAPERS;
+          body.innerHTML = '';
+          groups.forEach((g) => {
+            const sec = document.createElement('div');
+            sec.className = 'v151-nn-sec-title';
+            sec.textContent = g.sec;
+            body.appendChild(sec);
+
+            const grid = document.createElement('div');
+            grid.className = 'v151-nn-grid';
+            g.items.forEach((item) => {
+              const card = document.createElement('button');
+              card.type = 'button';
+              card.className = 'v151-nn-item';
+              card.dataset.nnPreset = item.id;
+              const cv = document.createElement('canvas');
+              const lbl = document.createElement('span');
+              lbl.className = 'v151-nn-item-label';
+              lbl.textContent = item.label;
+              card.appendChild(cv);
+              card.appendChild(lbl);
+              drawNnThumb(cv, item);
+
+              let lpTimer = 0;
+              let didLp = false;
+              card.addEventListener('pointerdown', () => {
+                didLp = false;
+                clearTimeout(lpTimer);
+                lpTimer = setTimeout(() => {
+                  didLp = true;
+                  if (footSpec) footSpec.textContent = `${item.label}：${item.spec}`;
+                  v14ShowLiquidGlassAlert?.(item.label, item.spec);
+                }, 520);
+              });
+              const cancelLp = () => clearTimeout(lpTimer);
+              card.addEventListener('pointerup', cancelLp);
+              card.addEventListener('pointercancel', cancelLp);
+              card.addEventListener('pointermove', cancelLp);
+              card.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                if (footSpec) footSpec.textContent = `${item.label}：${item.spec}`;
+              });
+              card.addEventListener('click', () => {
+                if (didLp) { didLp = false; return; }
+                document.getElementById('v151-new-note-modal')?.classList.add('hidden');
+                createNewNote(null, {
+                  template: item.template,
+                  color: item.color,
+                  orientation: item.orientation,
+                  titlePrefix: item.titlePrefix || '',
+                  initialTexts: item.initialTexts || null,
+                });
+              });
+              grid.appendChild(card);
+            });
+            body.appendChild(grid);
+          });
+        };
+
+        window.v151OpenNewNoteModal = function () {
+          const modal = document.getElementById('v151-new-note-modal');
+          if (!modal) { createNewNote(); return; }
+          renderNewNoteModalBody();
+          modal.classList.remove('hidden');
+        };
+
+        document.querySelectorAll('#v151-nn-tabs [data-nn-tab]').forEach((b) => {
+          b.addEventListener('click', () => {
+            V151.nnTab = b.dataset.nnTab;
+            renderNewNoteModalBody();
+          });
+        });
+        document.getElementById('v151-nn-cancel')?.addEventListener('click', () => {
+          document.getElementById('v151-new-note-modal')?.classList.add('hidden');
+        });
+        document.getElementById('v151-new-note-modal')?.addEventListener('click', (e) => {
+          if (e.target.id === 'v151-new-note-modal') e.target.classList.add('hidden');
+        });
+        document.getElementById('v151-nn-download')?.addEventListener('click', () => {
+          document.getElementById('v151-new-note-modal')?.classList.add('hidden');
+          document.getElementById('v5-note-pdf-input')?.click();
+        });
+        document.getElementById('v151-nn-edit')?.addEventListener('click', () => {
+          V151.nnEditMode = !V151.nnEditMode;
+          v14ShowLiquidGlassAlert?.('テンプレート一覧', '各用紙アイコンをタップすると即座に作成、長押しで用紙サイズと仕様を確認できます。PDFを取り込む場合は「ダウンロード」を押してください。');
+        });
+      } catch (err) {
+        console.error('[v151] init failed', err);
+      }
+    }
+
     function initApp() {
       try {
         // 1. localStorage から状態を復元（初回はデフォルトデータを投入）
@@ -7534,6 +9691,7 @@
         if (typeof initV14Features === 'function') initV14Features(); // v14.0
         if (typeof initV15Firebase === 'function') initV15Firebase(); // v15.0
         if (typeof initV16Features === 'function') initV16Features(); // v16.0
+        if (typeof initV151Features === 'function') initV151Features(); // v15.1.0
 
         // 4. Step 1 単体実行時のプレビューパネル表示＆イベント設定
         bindStep1PreviewEvents();
