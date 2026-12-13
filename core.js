@@ -1139,6 +1139,7 @@
           : '';
 
         if (isGrid) {
+          card.dataset.noteId = note.id;
           card.className = `note-card-wrap flex flex-col items-center cursor-pointer ${isChecked ? 'is-checked' : ''}`;
           const frameSizeClass = isLandscape ? 'w-[144px] h-[104px]' : 'w-[112px] h-[146px]';
           card.innerHTML = `
@@ -2546,12 +2547,12 @@
         EditorRuntime.panStartScrollLeft = vp.scrollLeft;
         EditorRuntime.panStartScrollTop = vp.scrollTop;
         vp.classList.add('cursor-grabbing');
-        try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+        if (e.pointerType !== 'touch') { try { vp.setPointerCapture(e.pointerId); } catch (_) {} }
       } else if (tool === 'pointer') {
         const pt = getEditorCanvasCoords(e.clientX, e.clientY);
         EditorRuntime.isLaserActive = true;
         EditorRuntime.laserPoints.push({ x: pt.x, y: pt.y, t: performance.now(), breakBefore: true });
-        try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+        if (e.pointerType !== 'touch') { try { vp.setPointerCapture(e.pointerId); } catch (_) {} }
         ensureLaserLoopRunning();
       } else if (tool === 'move') {
         const pt = getEditorCanvasCoords(e.clientX, e.clientY);
@@ -2564,7 +2565,7 @@
           EditorRuntime.moveStartCanvasY = pt.y;
           EditorRuntime.movePreSnapshot = page ? deepClone(page) : null;
           EditorRuntime.moveDidDrag = false;
-          try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+          if (e.pointerType !== 'touch') { try { vp.setPointerCapture(e.pointerId); } catch (_) {} }
           renderEditorCanvas();
         } else {
           EditorRuntime.selectedMoveObjId = null;
@@ -2574,7 +2575,7 @@
           EditorRuntime.panStartScrollLeft = vp.scrollLeft;
           EditorRuntime.panStartScrollTop = vp.scrollTop;
           vp.classList.add('cursor-grabbing');
-          try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+          if (e.pointerType !== 'touch') { try { vp.setPointerCapture(e.pointerId); } catch (_) {} }
           renderEditorCanvas();
         }
       }
@@ -4444,7 +4445,7 @@
           shapeType: Step4State.shapeMode || 'freehand',
           points: [{ x: pt.x, y: pt.y, p: e.pressure || 0.5 }],
         };
-        try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+        if (e.pointerType !== 'touch') { try { vp.setPointerCapture(e.pointerId); } catch (_) {} }
         renderStep4Overlay();
       } else if (tool === 'eraser') {
         const page = getActiveEditorPage();
@@ -4453,12 +4454,12 @@
         Step4State.eraserPreSnapshot = page ? deepClone(page) : null;
         Step4State.eraserDidErase = false;
         Step4State.eraserCursor = { x: pt.x, y: pt.y };
-        try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+        if (e.pointerType !== 'touch') { try { vp.setPointerCapture(e.pointerId); } catch (_) {} }
         applyEraserAtPoint(pt);
         renderStep4Overlay();
       } else if (tool === 'select') {
         Step4State.activePointerId = e.pointerId;
-        try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+        if (e.pointerType !== 'touch') { try { vp.setPointerCapture(e.pointerId); } catch (_) {} }
 
         // すでに選択中のバウンディングボックス内をタップ／ドラッグした場合は一括移動を開始
         const bounds = getSelectedStrokesBounds();
@@ -6474,7 +6475,10 @@
         renderEditorToolbar();
         syncStep6AssistUi();
       } else {
-        renderHomeView();
+        const optModal = document.getElementById('step6-system-options-modal');
+        if (!optModal || optModal.classList.contains('hidden')) {
+          renderHomeView();
+        }
       }
       // ホバーセレクターOFF時はインジケーターを隠す
       if (!AppState.systemOptions.hoverSelector) {
@@ -6485,6 +6489,7 @@
     function closeStep6SystemOptionsModal(commitChanges) {
       const modal = document.getElementById('step6-system-options-modal');
       if (!modal) return;
+      modal.classList.add('hidden');
 
       if (!commitChanges && Step6State.sysOptBackup) {
         AppState.systemOptions = deepClone(Step6State.sysOptBackup);
@@ -6497,7 +6502,6 @@
       }
 
       Step6State.sysOptBackup = null;
-      modal.classList.add('hidden');
     }
 
     /* -------------------------------------------------------------------------
@@ -7480,18 +7484,26 @@
       window.addEventListener('pointerup', endGlobalStep6Drag);
       window.addEventListener('pointercancel', endGlobalStep6Drag);
 
-      // --- 6. 長押し判定（ペン／消しゴムモードで650ms静止長押しするとクイック切替通知） ---
+      // --- 6. 長押し判定（ペン／消しゴムモードで静止長押しするとクイック切替通知） ---
       const vp = document.getElementById('editor-viewport');
       if (vp) {
         vp.addEventListener('pointerdown', (e) => {
           clearTimeout(Step6State.longPressTimer);
+          Step6State.longPressTimer = null;
           if (!AppState.systemOptions.longPressDetection) return;
+          if (typeof V5 !== 'undefined' && ((V5.g && V5.g.active) || (V5.touchList && V5.touchList.length >= 2) || (typeof v5Touches === 'function' && v5Touches().length >= 2))) return;
+          if (AppState.systemOptions.applePencilOnlyDraw && e.pointerType === 'touch') return;
           const tool = AppState.editorUi.activeTool;
           if (tool !== 'pen' && tool !== 'eraser') return;
+          const delayMs = Math.max(300, Math.min(2000, Math.round((Number(AppState.systemOptions.longPressDelay) || 0.8) * 1000)));
           Step6State.longPressStartPt = { x: e.clientX, y: e.clientY };
           Step6State.longPressTimer = setTimeout(() => {
+            Step6State.longPressTimer = null;
+            if (typeof V5 !== 'undefined' && ((V5.g && V5.g.active) || (V5.touchList && V5.touchList.length >= 2) || (typeof v5Touches === 'function' && v5Touches().length >= 2))) return;
+            if (AppState.currentView !== 'editor') return;
             if (tool === 'pen') {
               Step4State.openPopover = 'pen-settings';
+              if (typeof V8 !== 'undefined') V8.subbarOpen = true;
               renderStep4Subbar();
               showSnackbar('長押し判定：ペン設定を開きました', { duration: 1600 });
             } else if (tool === 'eraser') {
@@ -7500,7 +7512,7 @@
               renderStep4Subbar();
               showSnackbar(`長押し判定：${AppState.editorUi.eraserMode === 'stroke' ? 'ストローク消しゴム' : '範囲消しゴム'}へ切替`, { duration: 1600 });
             }
-          }, 680);
+          }, delayMs);
         });
         vp.addEventListener('pointermove', (e) => {
           if (Step6State.longPressTimer && Step6State.longPressStartPt) {

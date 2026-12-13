@@ -2871,3 +2871,752 @@ input[type="range"]::-moz-range-thumb { width: 46px; height: 28px; border-radius
   opacity: 0; transition: opacity 180ms ease; pointer-events: none;
 }
 #v10-toast.is-on { opacity: 1; }
+
+/* =====================================================================
+   v12.0：ピンチズーム安定化・高倍率左端クリップ修正・レイヤーパネル位置補正
+   ===================================================================== */
+#editor-stage-wrapper {
+  width: max-content !important;
+  min-width: 100% !important;
+  min-height: 100% !important;
+  box-sizing: border-box !important;
+  touch-action: none !important;
+}
+#editor-paper-stage {
+  will-change: auto !important;
+}
+#editor-objects-layer,
+.step5-textbox,
+.step5-image-frame,
+.step5-audio-chip {
+  touch-action: none !important;
+}
+.v4-layer-panel {
+  top: 96px !important;
+}
+.v4-layer-opacity > span:first-child {
+  white-space: nowrap !important;
+}
+
+/* =====================================================================
+   v13.0：本家ピクセル準拠 M3 リファイン ＋ iPad第10世代 PWA 最適化
+   ===================================================================== */
+
+/* 非ブロッキング style.css 読込完了と同時にアプリルートを表示 */
+#app-root {
+  visibility: visible !important;
+  padding-top: env(safe-area-inset-top, 0px) !important;
+  padding-left: env(safe-area-inset-left, 0px) !important;
+  padding-right: env(safe-area-inset-right, 0px) !important;
+}
+
+/* --- 1. ホーム画面トップバー＆同期中表示（IMG_5639 / IMG_5642 準拠） --- */
+#home-top-bar {
+  height: 50px !important;
+  padding: 0 14px 0 12px !important;
+  background-color: #F8F8F8 !important;
+  border-bottom: 1px solid #D1D1D1 !important;
+}
+:root[data-mode="dark"] #home-top-bar {
+  background-color: var(--md-surface-container) !important;
+  border-bottom-color: var(--md-outline-variant) !important;
+}
+#home-top-bar .m3-icon-btn {
+  width: 44px !important;
+  height: 44px !important;
+  color: #4A4A4F !important;
+}
+:root[data-mode="dark"] #home-top-bar .m3-icon-btn {
+  color: var(--md-on-surface) !important;
+}
+#home-top-bar .m3-icon-btn .material-symbols-outlined {
+  font-size: 25px !important;
+  font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+}
+#btn-topbar-new-note .material-symbols-outlined {
+  font-size: 28px !important;
+}
+#home-user-profile {
+  font-size: 16px !important;
+  font-weight: 500 !important;
+  color: #1F1F23 !important;
+  letter-spacing: 0 !important;
+}
+:root[data-mode="dark"] #home-user-profile {
+  color: var(--md-on-surface) !important;
+}
+#btn-metamoji-brand {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 8px !important;
+  margin-left: 6px !important;
+}
+
+/* 同期中の上部バー表示（IMG_5642 準拠） */
+#v13-sync-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #6E6E73;
+  white-space: nowrap;
+}
+#v13-sync-status.hidden { display: none !important; }
+:root[data-mode="dark"] #v13-sync-status { color: #B4B4BC; }
+.v13-sync-spin {
+  width: 20px !important;
+  height: 20px !important;
+  flex-shrink: 0;
+}
+.v13-sync-spin span {
+  left: 9px !important;
+  top: 1px !important;
+  width: 2px !important;
+  height: 5.5px !important;
+  transform-origin: 1px 9px !important;
+  background: #8E8E93 !important;
+}
+#btn-cloud-sync { position: relative !important; }
+#v13-sync-cancel-badge {
+  position: absolute;
+  top: 3px;
+  left: -4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: #E53935;
+  background: rgba(248, 248, 248, 0.94);
+  padding: 1px 3px;
+  border-radius: 3px;
+  letter-spacing: -0.01em;
+  pointer-events: none;
+}
+:root[data-mode="dark"] #v13-sync-cancel-badge {
+  background: rgba(34, 34, 38, 0.94);
+  color: #FF6B6B;
+}
+#v13-sync-cancel-badge.hidden { display: none !important; }
+
+/* --- 2. ホーム画面サイドバー＆ノート一覧（IMG_5639 / IMG_5638 準拠） --- */
+#home-drawer {
+  background-color: #FFFFFF !important;
+  border-right: 1px solid #D1D1D1 !important;
+}
+:root[data-mode="dark"] #home-drawer {
+  background-color: #1D1D20 !important;
+  border-right-color: var(--md-outline-variant) !important;
+}
+@media (min-width: 901px) {
+  #home-drawer { width: 296px !important; }
+}
+#sidebar-folder-tree { padding: 4px 0 !important; }
+.m3-nav-item, .m3-tree-item {
+  min-height: 46px !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+  border-bottom: none !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  gap: 12px !important;
+  color: #222226 !important;
+}
+:root[data-mode="dark"] .m3-nav-item,
+:root[data-mode="dark"] .m3-tree-item {
+  color: var(--md-on-surface) !important;
+}
+.m3-nav-item .material-symbols-outlined,
+.m3-tree-item .material-symbols-outlined {
+  font-size: 25px !important;
+  color: #5A5A60;
+  font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+}
+:root[data-mode="dark"] .m3-nav-item .material-symbols-outlined {
+  color: var(--md-on-surface-variant);
+}
+.m3-nav-item.is-selected,
+.m3-tree-item.is-selected {
+  background-color: #D4D5D7 !important;
+  color: #1C1C1E !important;
+  font-weight: 700 !important;
+}
+:root[data-mode="dark"] .m3-nav-item.is-selected,
+:root[data-mode="dark"] .m3-tree-item.is-selected {
+  background-color: #38383E !important;
+  color: #F2F2F5 !important;
+}
+
+/* ホームメイン領域（#F2F2F2 クリーン面・5列グリッド） */
+#home-view > div > main,
+#home-box-section,
+#home-calendar-section {
+  background-color: #F2F2F2 !important;
+}
+:root[data-mode="dark"] #home-view > div > main,
+:root[data-mode="dark"] #home-box-section,
+:root[data-mode="dark"] #home-calendar-section {
+  background-color: #141417 !important;
+}
+#home-box-section > div:first-child {
+  padding: 12px 22px 6px !important;
+}
+#box-header-icon {
+  font-size: 26px !important;
+  color: #5A5A60 !important;
+}
+:root[data-mode="dark"] #box-header-icon {
+  color: var(--md-on-surface-variant) !important;
+}
+#box-header-title {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: #222226;
+}
+:root[data-mode="dark"] #box-header-title { color: var(--md-on-surface); }
+#box-note-count {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: #3A3A3F !important;
+  background: transparent !important;
+}
+:root[data-mode="dark"] #box-note-count { color: var(--md-on-surface-variant) !important; }
+#home-box-section > div:nth-child(2) {
+  padding: 2px 22px 10px !important;
+  border-bottom: none !important;
+}
+#home-box-section .m3-segment {
+  height: 34px !important;
+  border-radius: 6px !important;
+  border: 1px solid #96969C !important;
+  background-color: #FFFFFF !important;
+}
+:root[data-mode="dark"] #home-box-section .m3-segment {
+  background-color: var(--md-surface-container-low) !important;
+  border-color: var(--md-outline) !important;
+}
+#home-box-section .m3-segment-btn {
+  padding: 0 13px !important;
+  font-size: 13px !important;
+}
+#home-box-section .m3-segment-btn .material-symbols-outlined {
+  font-size: 21px !important;
+}
+#home-box-section .m3-segment-btn.is-active {
+  background-color: #4D4D54 !important;
+  color: #FFFFFF !important;
+}
+#btn-toggle-select-mode {
+  height: 32px !important;
+  min-width: 74px;
+  padding: 0 16px !important;
+  border-radius: 6px !important;
+  border: 1px solid #96969C !important;
+  background-color: #FFFFFF !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: #222226 !important;
+}
+:root[data-mode="dark"] #btn-toggle-select-mode {
+  background-color: var(--md-surface-container-low) !important;
+  border-color: var(--md-outline) !important;
+  color: var(--md-on-surface) !important;
+}
+
+/* ノートグリッド＆カード（5列・IMG_5639 / IMG_5638 準拠） */
+#home-notes-container.grid {
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr)) !important;
+  gap: 20px 14px !important;
+  padding: 8px 20px 28px !important;
+}
+#home-box-section .note-card-wrap {
+  zoom: 1 !important;
+  padding: 8px 6px 6px;
+  border-radius: 6px;
+  border: 1.5px solid transparent;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+#home-box-section .note-card-wrap.v13-opening {
+  border-color: #D9383A !important;
+  background-color: rgba(217, 56, 58, 0.06) !important;
+}
+#home-notes-container.grid .note-card-wrap > div:first-child {
+  height: 124px !important;
+}
+.new-note-cover {
+  width: 90px !important;
+  height: 116px !important;
+  border-radius: 2px !important;
+  background: #FFFFFF !important;
+  border: 1px solid #DCDCE0 !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.10) !important;
+}
+.note-thumb-frame {
+  width: 90px !important;
+  height: 116px !important;
+  border-radius: 2px !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12) !important;
+}
+.note-thumb-frame.w-\[144px\] {
+  width: 118px !important;
+  height: 86px !important;
+}
+
+/* --- 3. ホーム画面「＋」ポップオーバー（IMG_5641 準拠） --- */
+#v5-home-add-menu {
+  width: 280px !important;
+  border-radius: 12px !important;
+  background-color: #FFFFFF !important;
+  border: 1px solid #D6D6DC !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18) !important;
+  padding: 4px 0 !important;
+  overflow: visible !important;
+}
+:root[data-mode="dark"] #v5-home-add-menu {
+  background-color: var(--md-surface-container-high) !important;
+  border-color: var(--md-outline-variant) !important;
+}
+#v5-home-add-menu::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  right: 21px;
+  width: 13px;
+  height: 13px;
+  background: inherit;
+  border-left: 1px solid #D6D6DC;
+  border-top: 1px solid #D6D6DC;
+  transform: rotate(45deg);
+}
+:root[data-mode="dark"] #v5-home-add-menu::before {
+  border-color: var(--md-outline-variant);
+}
+#v5-home-add-menu .v5-menu-item {
+  height: 46px !important;
+  padding: 0 16px !important;
+  font-size: 14.5px !important;
+  font-weight: 400 !important;
+  gap: 14px !important;
+  border-bottom: 1px solid #E4E4E8 !important;
+  border-radius: 0 !important;
+}
+:root[data-mode="dark"] #v5-home-add-menu .v5-menu-item {
+  border-bottom-color: var(--md-outline-variant) !important;
+}
+#v5-home-add-menu .v5-menu-item:last-child {
+  border-bottom: none !important;
+}
+#v5-home-add-menu .v5-menu-item .material-symbols-outlined {
+  font-size: 22px !important;
+  color: #5A5A60;
+  font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+}
+:root[data-mode="dark"] #v5-home-add-menu .v5-menu-item .material-symbols-outlined {
+  color: var(--md-on-surface-variant);
+}
+#v5-home-add-menu .v13-chev {
+  margin-left: auto;
+  font-size: 19px !important;
+  color: #AEAEB4 !important;
+}
+
+/* --- 4. ノート接続アニメーション3段階（IMG_5638 / IMG_5636 / IMG_5637 準拠） --- */
+#v10-open-dark-wrap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+#v10-open-dark-wrap.is-on { display: flex; }
+#v10-open-dark {
+  position: static !important;
+  margin: 0 !important;
+  width: 68px !important;
+  height: 68px !important;
+  border-radius: 6px !important;
+  background: rgba(82, 82, 85, 0.92) !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
+}
+#v10-open-cancel-1 {
+  border: 0;
+  background: transparent;
+  color: #D9383A;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.96), 0 0 2px rgba(255, 255, 255, 0.96);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 3px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+#v10-connecting-dim {
+  background: rgba(0, 0, 0, 0.22) !important;
+}
+#v10-connecting-box {
+  width: 248px !important;
+  max-width: 78vw !important;
+  height: auto !important;
+  min-height: 132px !important;
+  margin: 0 !important;
+  transform: translate(-50%, -50%);
+  padding: 18px 20px 16px !important;
+  border-radius: 6px !important;
+  background: rgba(80, 80, 82, 0.88) !important;
+  gap: 10px !important;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22);
+}
+#v10-connecting-box .v9-ios-spinner {
+  width: 28px !important;
+  height: 28px !important;
+}
+#v10-connecting-box .v9-ios-spinner span {
+  left: 12.7px !important;
+  top: 1.5px !important;
+  width: 2.6px !important;
+  height: 7.5px !important;
+  transform-origin: 1.3px 12.5px !important;
+}
+.v10-conn-label {
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  color: #FFFFFF;
+  line-height: 1.3;
+}
+#v10-open-cancel-2 {
+  min-width: 88px;
+  height: 28px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 4px;
+  background: #FFFFFF;
+  color: #555558;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-top: 2px;
+}
+#v10-open-cancel-2:active { background: #E8E8EC; }
+#v10-toast {
+  min-width: 184px !important;
+  height: 34px !important;
+  padding: 0 28px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px !important;
+  background: rgba(76, 76, 80, 0.94) !important;
+  color: #FFFFFF !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+/* --- 5. システムオプション画面（IMG_5640 ピクセル準拠） --- */
+#step6-system-options-modal.step6-drawer-backdrop {
+  padding: calc(14px + env(safe-area-inset-top, 0px)) calc(18px + env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) 14px !important;
+  background-color: rgba(0, 0, 0, 0.22) !important;
+  align-items: stretch !important;
+  justify-content: flex-end !important;
+}
+#step6-system-options-modal .step6-drawer-panel {
+  width: min(94vw, 504px) !important;
+  max-width: 504px !important;
+  height: 100% !important;
+  border-radius: 10px !important;
+  border: 1px solid #C6C6CA !important;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22) !important;
+}
+:root[data-mode="light"] #step6-system-options-modal .step6-drawer-panel {
+  background-color: #EBEBED !important;
+}
+#step6-system-options-modal .step6-drawer-panel > div:first-child {
+  height: 46px !important;
+  padding: 0 14px !important;
+  background-color: #F7F7F8 !important;
+  border-bottom: 1px solid #D1D1D4 !important;
+}
+:root[data-mode="dark"] #step6-system-options-modal .step6-drawer-panel > div:first-child {
+  background-color: #252529 !important;
+  border-bottom-color: #3C3C42 !important;
+}
+#step6-system-options-modal #sysopt-title {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  color: #2E2E33 !important;
+}
+:root[data-mode="dark"] #step6-system-options-modal #sysopt-title {
+  color: var(--md-on-surface) !important;
+}
+#btn-sysopt-cancel, #btn-sysopt-done {
+  font-size: 14.5px !important;
+  font-weight: 400 !important;
+  color: #D9383A !important;
+}
+#step6-system-options-modal #sysopt-main-view {
+  padding: 12px 14px 24px !important;
+}
+#step6-system-options-modal .step6-opt-group {
+  border-radius: 3px !important;
+  border: 1px solid #C6C6CA !important;
+  background: #FFFFFF !important;
+}
+:root[data-mode="dark"] #step6-system-options-modal .step6-opt-group {
+  background: #28282D !important;
+  border-color: #42424A !important;
+}
+#step6-system-options-modal .step6-opt-row {
+  min-height: 42px !important;
+  padding: 5px 14px !important;
+  border-bottom: 1px solid #D6D6DA !important;
+}
+:root[data-mode="dark"] #step6-system-options-modal .step6-opt-row {
+  border-bottom-color: #3C3C42 !important;
+}
+#step6-system-options-modal .step6-opt-row > span,
+#step6-system-options-modal .step6-opt-subrow > span,
+#step6-system-options-modal .step6-opt-row .text-sm {
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  color: #2C2C30 !important;
+}
+:root[data-mode="dark"] #step6-system-options-modal .step6-opt-row > span,
+:root[data-mode="dark"] #step6-system-options-modal .step6-opt-subrow > span,
+:root[data-mode="dark"] #step6-system-options-modal .step6-opt-row .text-sm {
+  color: #EDEDF0 !important;
+}
+#step6-system-options-modal .step6-opt-subrow {
+  min-height: 38px !important;
+  padding: 4px 14px 6px !important;
+}
+#step6-system-options-modal .space-y-1\.5 > div.px-2,
+#step6-system-options-modal .px-2.text-xs {
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: #55555A !important;
+  padding-left: 4px !important;
+}
+#step6-system-options-modal .m3-segment {
+  height: 28px !important;
+  border-radius: 2px !important;
+  border: 1px solid #C6C6CA !important;
+}
+#step6-system-options-modal .m3-segment-btn {
+  font-size: 13px !important;
+  padding: 0 14px !important;
+}
+#step6-system-options-modal .m3-segment-btn.is-active {
+  background-color: #DCDCE0 !important;
+  color: #222226 !important;
+}
+#step6-system-options-modal lg-switch {
+  transform: scale(0.92);
+  transform-origin: right center;
+}
+
+/* --- 6. 書く画面：タブバー・メインツールバー・キャンバス・ページバー（IMG_5637 / IMG_5643 準拠） --- */
+#editor-tab-bar-wrap {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  align-items: stretch !important;
+  background-color: #EAEAEF !important;
+  border-bottom: 1px solid #C8C8CE !important;
+}
+:root[data-mode="dark"] #editor-tab-bar-wrap {
+  background-color: #1A1A1E !important;
+  border-bottom-color: var(--md-outline-variant) !important;
+}
+.editor-tab-item {
+  height: 34px !important;
+  min-width: 124px !important;
+  max-width: 176px !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  padding: 0 10px 0 8px !important;
+  border: none !important;
+  border-right: 1px solid #D2D2D7 !important;
+  background-color: #EAEAEF !important;
+  color: #55555B !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+}
+:root[data-mode="dark"] .editor-tab-item {
+  background-color: #1A1A1E !important;
+  border-right-color: #34343A !important;
+  color: #A0A0A8 !important;
+}
+.editor-tab-item.is-active {
+  background-color: #EFEFEF !important;
+  color: #1F1F23 !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+:root[data-mode="dark"] .editor-tab-item.is-active {
+  background-color: #242428 !important;
+  color: #F4F4F6 !important;
+}
+.v13-tab-history-btn {
+  margin-left: auto;
+  width: 36px;
+  height: 34px;
+  flex-shrink: 0;
+  border: 0;
+  border-left: 1px solid #D2D2D7;
+  background: transparent;
+  color: #CA3838;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+:root[data-mode="dark"] .v13-tab-history-btn {
+  border-left-color: #34343A;
+}
+
+/* エディタメインツールバー（#EFEFEF 面 ＋ #CA3838 2px赤下線 ＋ 選択モードの黒下線） */
+#editor-main-toolbar {
+  height: 55px !important;
+  min-height: 55px !important;
+  padding: 0 10px !important;
+  background-color: #EFEFEF !important;
+  border-bottom: 2px solid #CA3838 !important;
+}
+:root[data-mode="dark"] #editor-main-toolbar {
+  background-color: #242428 !important;
+  border-bottom: 2px solid #CA3838 !important;
+}
+#editor-note-title {
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  color: #1F1F23 !important;
+  line-height: 1.25 !important;
+  white-space: normal !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+:root[data-mode="dark"] #editor-note-title {
+  color: var(--md-on-surface) !important;
+}
+.editor-tool-btn {
+  min-width: 48px !important;
+  height: 48px !important;
+  padding: 3px 6px 7px !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: #3A3A3E !important;
+  gap: 2px !important;
+}
+:root[data-mode="dark"] .editor-tool-btn {
+  color: #D4D4DC !important;
+}
+.editor-tool-btn.is-active {
+  background: transparent !important;
+  color: #1C1C1E !important;
+}
+:root[data-mode="dark"] .editor-tool-btn.is-active {
+  background: transparent !important;
+  color: #FFFFFF !important;
+}
+.editor-tool-btn.is-active::after {
+  content: '' !important;
+  position: absolute !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  bottom: 2px !important;
+  width: 30px !important;
+  height: 2.5px !important;
+  border-radius: 1.5px !important;
+  background-color: #3A3A3E !important;
+}
+:root[data-mode="dark"] .editor-tool-btn.is-active::after {
+  background-color: #F2F2F6 !important;
+}
+.editor-tool-btn .material-symbols-outlined {
+  font-size: 22px !important;
+  font-variation-settings: 'FILL' 0, 'wght' 350, 'GRAD' 0, 'opsz' 24;
+}
+[data-editor-tool="pointer"] .material-symbols-outlined {
+  color: #C83737 !important;
+}
+[data-editor-tool="select"]::before {
+  top: 5px !important;
+  right: 11px !important;
+  width: 6px !important;
+  height: 6px !important;
+  background: #CA3838 !important;
+}
+.editor-tool-label {
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  line-height: 1.15 !important;
+}
+
+/* キャンバスワークスペース背景（IMG_5637 / IMG_5643 のクリーンな #F5F5F5） */
+#editor-viewport {
+  background-color: #F5F5F5 !important;
+}
+:root[data-mode="dark"] #editor-viewport {
+  background-color: #161618 !important;
+}
+#editor-paper-stage {
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.10), 0 0 0 1px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* 左下ページバー（IMG_5637 / IMG_5643 準拠） */
+#editor-page-nav {
+  left: 16px !important;
+  bottom: env(safe-area-inset-bottom, 0px) !important;
+  height: 38px !important;
+  border-radius: 4px 4px 0 0 !important;
+  padding: 0 !important;
+  background-color: #FAFAFA !important;
+  border: 1px solid #C6C6CC !important;
+  border-bottom: none !important;
+  box-shadow: none !important;
+}
+:root[data-mode="dark"] #editor-page-nav {
+  background-color: #242428 !important;
+  border-color: #3E3E44 !important;
+}
+#editor-page-nav button {
+  height: 37px !important;
+  min-width: 36px !important;
+}
+#editor-page-indicator {
+  min-width: 70px !important;
+  text-align: center;
+  padding: 0 12px !important;
+  font-size: 13px !important;
+  border-left: 1px solid #D4D4D8 !important;
+  border-right: 1px solid #D4D4D8 !important;
+}
+#btn-page-manager {
+  padding: 0 14px !important;
+  font-size: 13px !important;
+}
+#editor-zoom-controls {
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+/* ホーム画面ノートカードの2行タイトル表示（IMG_5638 / IMG_5639 準拠） */
+#home-notes-container.grid .note-card-wrap .truncate {
+  white-space: normal !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.3;
+  text-align: center;
+}

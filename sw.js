@@ -1,4 +1,4 @@
-const CACHE_NAME = 'amimoji-classroom-v11.0.0';
+const CACHE_NAME = 'amimoji-classroom-v13.0.0';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -11,6 +11,8 @@ const APP_SHELL_ASSETS = [
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',
+  './splash-ipad10-landscape.png',
+  './splash-ipad10-portrait.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -47,13 +49,17 @@ self.addEventListener('fetch', (event) => {
     );
     return;
   }
+  // 外部CDN（Tailwind / Google Fonts / Liquid Glass）もキャッシュ優先＋裏更新でPWA起動を最短化
   event.respondWith(
-    fetch(req).then((res) => {
-      if (res && res.ok) {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-      }
-      return res;
-    }).catch(() => caches.match(req))
+    caches.match(req).then((cached) => {
+      const net = fetch(req).then((res) => {
+        if (res && (res.ok || res.type === 'opaque')) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      }).catch(() => cached);
+      return cached || net;
+    })
   );
 });

@@ -775,6 +775,18 @@
           if (panel && !panel.classList.contains('hidden') && !t.closest('#v4-layer-panel')) v4ToggleLayerPanel(false);
         }, true);
 
+        document.addEventListener('pointerdown', (e) => {
+          const panel = document.getElementById('v4-layer-panel');
+          if (panel && !panel.classList.contains('hidden') &&
+              !e.target.closest('#v4-layer-panel') && !e.target.closest('#btn-editor-layers')) {
+            v4ToggleLayerPanel(false);
+            if (typeof V8 !== 'undefined') {
+              V8.justDismissedPopover = true;
+              setTimeout(() => { V8.justDismissedPopover = false; }, 0);
+            }
+          }
+        }, true);
+
         const rows = document.getElementById('v4-layer-rows');
         rows?.addEventListener('click', v4OnLayerPanelClick);
         rows?.addEventListener('input', v4OnLayerOpacityInput);
@@ -808,7 +820,11 @@
        ========================================================================= */
     const V5 = {
       pointers: new Map(),   // activePointers: pointerId -> { x, y, sx, sy, type, t }
-      g: null,               // 2本指ジェスチャー状態 { active, lastCenter, lastDist }
+      touchList: [],         // TouchEvent からの最新・実指タッチ一覧 [{ id, x, y }]
+      touchMode: false,      // TouchEvent がジェスチャーを主導している間 true
+      gestureEndedAt: 0,     // 直前のジェスチャー終了時刻（直後の残留 pointerup 抑止用）
+      tapCandidate: null,    // シングルタップ候補（ダブルタップズーム用）
+      g: null,               // 2本指ジェスチャー状態 { active, ids, lastCenter, lastDist }
       raf: 0,
       lastTap: null,
       zoomAnim: 0,
@@ -838,9 +854,13 @@
       AppState.systemOptions.applePencilOnlyDraw = !!on;
       if (typeof V5 !== 'undefined') {
         V5.pointers.clear();
+        V5.touchList = [];
+        V5.touchMode = false;
+        V5.tapCandidate = null;
         V5.g = null;
         cancelAnimationFrame(V5.raf);
         V5.raf = 0;
+        if (typeof v6SettleZoom === 'function' && typeof V6 !== 'undefined' && V6.zoomSession) v6SettleZoom();
       }
       if (typeof v5CancelDrawing === 'function') v5CancelDrawing();
       saveState();
@@ -892,36 +912,58 @@
       return url;
     }
 
-    /* マルチタッチ：実タッチ数との突き合わせで取りこぼしたポインターを除去 */
-    function v11ReconcileTouches(te) {
-      if (!te || !te.touches) return;
-      const real = Array.from(te.touches);
-      const entries = Array.from(V5.pointers.entries()).filter(([, p]) => p.type === 'touch');
-      if (entries.length > real.length) {
-        const keep = new Set();
-        real.forEach((t) => {
-          let best = null, bd = Infinity;
-          entries.forEach(([id, p]) => {
-            if (keep.has(id)) return;
-            const d = Math.hypot(p.x - t.clientX, p.y - t.clientY);
-            if (d < bd) { bd = d; best = id; }
-          });
-          if (best != null) keep.add(best);
-        });
-        entries.forEach(([id]) => { if (!keep.has(id)) V5.pointers.delete(id); });
+    /* マルチタッチ：OSの実タッチ一覧（TouchEvent.touches）を正本として扱う */
+    function v5DirectFingers(touchList) {
+      const out = [];
+      if (!touchList) return out;
+      for (let i = 0; i < touchList.length; i++) {
+        const t = touchList[i];
+        if (t.touchType === 'stylus') continue;
+        out.push({ id: t.identifier, x: t.clientX, y: t.clientY });
       }
-      if (V5.g && V5.g.active) {
-        if (v5Touches().length === 0) v5EndGesture(); else v5Rebase();
+      return out;
+    }
+
+    function v5HasStylus(touchList) {
+      if (!touchList) return false;
+      for (let i = 0; i < touchList.length; i++) {
+        if (touchList[i].touchType === 'stylus') return true;
+      }
+      return false;
+    }
+
+    function v5ClearPens() {
+      for (const [id, p] of V5.pointers) {
+        if (p.type === 'pen') V5.pointers.delete(id);
+      }
+    }
+
+    function v5ClearStalePens(maxAgeMs = 150) {
+      const now = performance.now();
+      for (const [id, p] of V5.pointers) {
+        if (p.type === 'pen' && (!p.down || now - p.t > maxAgeMs)) {
+          V5.pointers.delete(id);
+        }
+      }
+    }
+
+    function v5ClearPointerTouches() {
+      for (const [id, p] of V5.pointers) {
+        if (p.type === 'touch') V5.pointers.delete(id);
       }
     }
 
     function v5ClampZoom(z) { return Math.max(0.5, Math.min(3.0, z)); }
-    function v5Touches() { return Array.from(V5.pointers.values()).filter((p) => p.type === 'touch'); }
+    function v5Touches() {
+      if (V5.touchMode) return V5.touchList;
+      return Array.from(V5.pointers.values()).filter((p) => p.type === 'touch');
+    }
     function v5PenDown() {
       const now = performance.now();
       for (const [id, p] of V5.pointers) {
         if (p.type === 'pen') {
-          if (!p.down || now - p.t > 3000) { V5.pointers.delete(id); continue; }
+          // ペン描画中は pointermove が毎フレーム更新されるため、650ms無更新ならペン離脱の取りこぼしとみなす
+          if (!p.down || now - p.t > 650) { V5.pointers.delete(id); continue; }
           return true;
         }
       }
@@ -955,13 +997,25 @@
       try { renderEditorToolbar(); } catch (_) { /* noop */ }
     }
 
-    /** 描きかけ・選択途中・ドラッグ途中の操作を即時破棄（誤描画防止） */
+    /** 描きかけ・選択途中・ドラッグ途中・長押しタイマーを即時破棄（誤描画・誤ポップアップ防止） */
     function v5CancelDrawing() {
+      let dirty = false;
+      try {
+        if (typeof Step6State !== 'undefined' && Step6State.longPressTimer) {
+          clearTimeout(Step6State.longPressTimer);
+          Step6State.longPressTimer = null;
+        }
+        if (typeof v9ClearLongPressTimer === 'function') v9ClearLongPressTimer();
+      } catch (_) { /* noop */ }
       try {
         const S = Step4State;
         if (S.isErasing && S.eraserDidErase && S.eraserPreSnapshot) {
           pushEditorUndoSnapshot(S.eraserPreSnapshot);   // 消去済みぶんはUndo可能な状態で確定
           saveState();
+          dirty = true;
+        }
+        if (S.isDrawing || S.draftStroke || S.isErasing || S.isSelectingArea || S.lassoPoints?.length || S.selectRect || S.isMovingSelection) {
+          dirty = true;
         }
         S.isDrawing = false;
         S.draftStroke = null;
@@ -988,27 +1042,54 @@
       } catch (e) { console.warn('[v5] cancel step4', e); }
       try {
         const R = EditorRuntime;
-        if (R.movingTarget && R.moveDidDrag === false) { /* 位置は未変更 */ }
         if (R.movingTarget && R.moveDidDrag) {
           R.movingTarget.obj.x = R.movingTarget.origX;
           R.movingTarget.obj.y = R.movingTarget.origY;
+          dirty = true;
         }
+        if (R.isLaserActive) dirty = true;
         R.movingTarget = null;
         R.movePreSnapshot = null;
         R.moveDidDrag = false;
         R.isPanning = false;
         R.isLaserActive = false;
-        if (typeof Step5State !== 'undefined') Step5State.transformOp = null;
+        if (typeof Step5State !== 'undefined' && Step5State.transformOp) {
+          Step5State.transformOp = null;
+          dirty = true;
+        }
       } catch (e) { console.warn('[v5] cancel runtime', e); }
       document.getElementById('editor-viewport')?.classList.remove('cursor-grabbing');
-      try { renderEditorCanvas(); } catch (_) { /* noop */ }
+      if (dirty) {
+        try { renderStep4Overlay(); } catch (_) { /* noop */ }
+        try { renderEditorCanvas(); } catch (_) { /* noop */ }
+      }
+    }
+
+    function v5PickPair(list) {
+      if (!list || list.length <= 2) return list || [];
+      if (V5.g && V5.g.ids && V5.g.ids.length === 2) {
+        const a = list.find((p) => p.id === V5.g.ids[0]);
+        const b = list.find((p) => p.id === V5.g.ids[1]);
+        if (a && b) return [a, b];
+      }
+      // 3本以上触れている場合は最も距離の離れた2本を採用し、端の手のひら誤接触でもピンチを維持する
+      let best = [list[0], list[1]], maxD = -1;
+      for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+          const d = Math.hypot(list[i].x - list[j].x, list[i].y - list[j].y);
+          if (d > maxD) { maxD = d; best = [list[i], list[j]]; }
+        }
+      }
+      return best;
     }
 
     function v5Metrics(list) {
-      const a = list[0];
-      const b = list[1];
-      if (!b) return { x: a.x, y: a.y, d: 0 };
-      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+      const pair = v5PickPair(list);
+      const a = pair[0];
+      const b = pair[1];
+      if (!a) return { x: 0, y: 0, d: 0, ids: [] };
+      if (!b) return { x: a.x, y: a.y, d: 0, ids: [a.id] };
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y), ids: [a.id, b.id] };
     }
 
     function v5Rebase() {
@@ -1016,22 +1097,33 @@
       if (!list.length || !V5.g) return;
       const m = v5Metrics(list);
       V5.g.lastCenter = { x: m.x, y: m.y };
-      V5.g.lastDist = list.length >= 2 ? m.d : 0;
+      V5.g.lastDist = m.ids.length >= 2 ? m.d : 0;
+      V5.g.ids = m.ids;
     }
 
     function v5BeginGesture() {
       if (!V5.g || !V5.g.active) {
         cancelAnimationFrame(V5.zoomAnim);
+        V5.zoomAnim = 0;
+        if (typeof V6 !== 'undefined' && V6.zoomCommitTimer) {
+          clearTimeout(V6.zoomCommitTimer);
+          V6.zoomCommitTimer = 0;
+        }
         v5CancelDrawing();
-        V5.g = { active: true, lastCenter: null, lastDist: 0 };
+        V5.g = { active: true, ids: [], lastCenter: null, lastDist: 0 };
       }
       v5Rebase();
     }
 
     function v5EndGesture() {
       cancelAnimationFrame(V5.raf);
+      V5.raf = 0;
+      const wasActive = Boolean(V5.g && V5.g.active);
       V5.g = null;
-      v5CommitZoom();
+      V5.touchMode = false;
+      V5.touchList = [];
+      V5.gestureEndedAt = performance.now();
+      if (wasActive) v5CommitZoom();
     }
 
     function v5GestureFrame() {
@@ -1040,12 +1132,24 @@
       const list = v5Touches();
       if (!g || !g.active || !list.length || !g.lastCenter) return;
       const m = v5Metrics(list);
+      // 指の本数（1本⇔2本）がフレーム間で変わった場合は距離比を使わず安全に再基準化
+      if ((m.ids.length >= 2) !== (g.lastDist > 0)) {
+        g.lastCenter = { x: m.x, y: m.y };
+        g.lastDist = m.ids.length >= 2 ? m.d : 0;
+        g.ids = m.ids;
+        return;
+      }
       const z = AppState.editorUi.zoom || 1;
       let nz = z;
-      if (list.length >= 2 && g.lastDist > 4 && m.d > 4) nz = z * (m.d / g.lastDist);
+      if (m.ids.length >= 2 && g.lastDist > 4 && m.d > 4) {
+        // 単一フレームでの異常ジャンプ（指の入れ替わり等）をガード
+        const ratio = Math.max(0.5, Math.min(2.0, m.d / g.lastDist));
+        nz = z * ratio;
+      }
       v5ZoomAround(g.lastCenter.x, g.lastCenter.y, nz, m.x, m.y);
       g.lastCenter = { x: m.x, y: m.y };
-      g.lastDist = list.length >= 2 ? m.d : 0;
+      g.lastDist = m.ids.length >= 2 ? m.d : 0;
+      g.ids = m.ids;
     }
 
     function v5AnimateZoom(cx, cy, target) {
@@ -1057,12 +1161,12 @@
         const e = 1 - Math.pow(1 - k, 3);
         v5ZoomAround(cx, cy, z0 + (target - z0) * e);
         if (k < 1) V5.zoomAnim = requestAnimationFrame(step);
-        else v5CommitZoom();
+        else { V5.zoomAnim = 0; v5CommitZoom(); }
       };
       V5.zoomAnim = requestAnimationFrame(step);
     }
 
-    /* ---------- C. ポインター処理（capture相で既存ハンドラより先に判定） ---------- */
+    /* ---------- C. TouchEvent（iPad Safari最優先）＋ PointerEvent 統合ハンドラ ---------- */
     function v5ReleaseCaptures(vp) {
       if (!vp) return;
       try {
@@ -1075,17 +1179,129 @@
       });
     }
 
+    function v5IsUiTarget(target) {
+      return Boolean(target && target.closest && target.closest('button, input, textarea, select, [contenteditable="true"], .step5-obj-delete-fab'));
+    }
+
+    function v5HandleDoubleTap(x, y) {
+      const tool = AppState.editorUi.activeTool || 'view';
+      if (tool !== 'view' && tool !== 'move') { V5.lastTap = null; return; }
+      const now = performance.now();
+      const lt = V5.lastTap;
+      if (lt && now - lt.t < 360 && Math.hypot(x - lt.x, y - lt.y) < 48) {
+        V5.lastTap = null;
+        const z = AppState.editorUi.zoom || 1;
+        v5AnimateZoom(x, y, z < 1.3 ? 1.6 : 1.0);
+      } else {
+        V5.lastTap = { t: now, x, y };
+      }
+    }
+
+    function v5OnTouchStart(e) {
+      if (AppState.currentView !== 'editor') return;
+      const vp = e.currentTarget;
+      const stylus = v5HasStylus(e.touches);
+      const hasTouchType = e.touches.length > 0 && 'touchType' in e.touches[0];
+      if (!stylus) {
+        if (hasTouchType) v5ClearPens();            // iPadOS がスタイラス非接地を明示 → 残留ペンを即掃除
+        else if (e.touches.length >= 2) v5ClearStalePens(120);
+      }
+      if (stylus || v5PenDown()) return;            // ペン接地中の手のひら接触は無視
+
+      const fingers = v5DirectFingers(e.touches);
+      if (!fingers.length) return;
+
+      const tool = AppState.editorUi.activeTool || 'view';
+      const drawTool = tool === 'pen' || tool === 'eraser' || tool === 'select';
+      const onUi = v5IsUiTarget(e.target);
+      const pencilOnly = !!AppState.systemOptions.applePencilOnlyDraw && drawTool && !onUi;
+
+      if (fingers.length >= 2 || pencilOnly || (V5.g && V5.g.active)) {
+        if (e.cancelable) e.preventDefault();
+        V5.touchMode = true;
+        V5.tapCandidate = null;
+        V5.touchList = fingers;
+        v5ReleaseCaptures(vp);
+        v5BeginGesture();
+      } else if (fingers.length === 1) {
+        V5.touchList = fingers;
+        V5.tapCandidate = onUi ? null : { id: fingers[0].id, sx: fingers[0].x, sy: fingers[0].y, t0: performance.now(), moved: false };
+      }
+    }
+
+    function v5OnTouchMove(e) {
+      if (AppState.currentView !== 'editor') return;
+      const vp = e.currentTarget;
+      const stylus = v5HasStylus(e.touches);
+      const fingers = v5DirectFingers(e.touches);
+
+      if (V5.tapCandidate && fingers.length === 1 && fingers[0].id === V5.tapCandidate.id) {
+        if (Math.hypot(fingers[0].x - V5.tapCandidate.sx, fingers[0].y - V5.tapCandidate.sy) > 12) {
+          V5.tapCandidate.moved = true;
+        }
+      }
+      if (stylus) return;
+
+      // 2本目の touchstart を取りこぼした場合（画面端からスライド等）も touchmove で即時ピンチへ復帰
+      if (fingers.length >= 2 && !(V5.g && V5.g.active)) {
+        const hasTouchType = e.touches.length > 0 && 'touchType' in e.touches[0];
+        if (hasTouchType) v5ClearPens(); else v5ClearStalePens(120);
+        if (v5PenDown()) return;
+        if (e.cancelable) e.preventDefault();
+        V5.touchMode = true;
+        V5.tapCandidate = null;
+        V5.touchList = fingers;
+        v5ReleaseCaptures(vp);
+        v5BeginGesture();
+        return;
+      }
+
+      if (V5.g && V5.g.active && V5.touchMode) {
+        if (e.cancelable) e.preventDefault();
+        V5.touchList = fingers;
+        if (fingers.length === 0) { v5EndGesture(); return; }
+        if (!V5.raf) V5.raf = requestAnimationFrame(v5GestureFrame);
+      }
+    }
+
+    function v5OnTouchEnd(e) {
+      const fingers = v5DirectFingers(e.touches);
+      if (fingers.length === 0) v5ClearPointerTouches();
+
+      if (V5.g && V5.g.active && V5.touchMode) {
+        if (e.type === 'touchend' && e.cancelable && AppState.currentView === 'editor') e.preventDefault();
+        V5.touchList = fingers;
+        V5.tapCandidate = null;
+        if (fingers.length === 0) v5EndGesture();
+        else v5Rebase();
+        return;
+      }
+
+      V5.touchList = fingers;
+      if (fingers.length === 0) {
+        const tc = V5.tapCandidate;
+        V5.tapCandidate = null;
+        if (e.type === 'touchend' && tc && !tc.moved && AppState.currentView === 'editor' && (performance.now() - tc.t0) <= 380) {
+          v5HandleDoubleTap(tc.sx, tc.sy);
+        }
+      } else {
+        V5.tapCandidate = null;
+      }
+    }
+
     function v5OnPointerDown(e) {
       if (AppState.currentView !== 'editor' || e.pointerType === 'mouse') return;
       const now = performance.now();
-      V5.pointers.forEach((p, id) => { if (p.type === 'pen' && now - p.t > 4000) V5.pointers.delete(id); });   // 取りこぼし掃除（指はタッチ数突き合わせで管理）
+      v5ClearStalePens(650);
       const vp = e.currentTarget;
 
       if (e.pointerType === 'pen') {
-        V5.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, type: 'pen', down: true, t: now, t0: now });
-        // ペンが触れたら、先に始まっていた手のひら由来のパン／ズームは破棄
+        V5.pointers.set(e.pointerId, { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, type: 'pen', down: true, t: now, t0: now });
+        // ペンが触れたら、先に始まっていた手のひら由来のパン／ズームを即座に終了して筆記を優先
         if (V5.g && V5.g.active) {
           V5.g = null;
+          V5.touchMode = false;
+          V5.touchList = [];
           cancelAnimationFrame(V5.raf);
           V5.raf = 0;
           if (typeof v6SettleZoom === 'function') v6SettleZoom();
@@ -1094,18 +1310,25 @@
       }
       if (e.pointerType !== 'touch') return;
 
-      V5.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, type: 'touch', down: true, t: now, t0: now });
+      // TouchEvent 側でピンチ／パン進行中なら、既存描画ハンドラへの伝播を完全に遮断
+      if (V5.touchMode && V5.g && V5.g.active) {
+        e.stopImmediatePropagation();
+        return;
+      }
 
-      if (v5PenDown()) {          // パームリジェクション：ペン接地中の指は完全無視
+      V5.pointers.set(e.pointerId, { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, type: 'touch', down: true, t: now, t0: now });
+
+      if (v5PenDown()) {          // パームリジェクション：ペン接地中の指は無視
         V5.pointers.delete(e.pointerId);
         e.stopImmediatePropagation();
         return;
       }
       const tool = AppState.editorUi.activeTool || 'view';
       const drawTool = tool === 'pen' || tool === 'eraser' || tool === 'select';
-      const pencilOnly = !!AppState.systemOptions.applePencilOnlyDraw && drawTool;
+      const pencilOnly = !!AppState.systemOptions.applePencilOnlyDraw && drawTool && !v5IsUiTarget(e.target);
 
-      if (v5Touches().length >= 2 || pencilOnly || (V5.g && V5.g.active)) {
+      const pTouches = Array.from(V5.pointers.values()).filter((p) => p.type === 'touch');
+      if (pTouches.length >= 2 || pencilOnly || (V5.g && V5.g.active)) {
         v5ReleaseCaptures(vp);
         v5BeginGesture();
         e.stopImmediatePropagation();
@@ -1123,13 +1346,17 @@
         }
         return;
       }
+      if (e.pointerType !== 'touch') return;
+      if (V5.touchMode && V5.g && V5.g.active) {
+        e.stopImmediatePropagation();
+        return;
+      }
       const p = V5.pointers.get(e.pointerId);
       if (p) { p.x = e.clientX; p.y = e.clientY; p.t = performance.now(); }
-      if (e.pointerType !== 'touch') return;
       if (v5PenDown()) { e.stopImmediatePropagation(); return; }
-      if (V5.g && V5.g.active && v5Touches().length === 0) { v5EndGesture(); return; }
       if (V5.g && V5.g.active) {
         e.stopImmediatePropagation();
+        if (v5Touches().length === 0) { v5EndGesture(); return; }
         if (!V5.raf) V5.raf = requestAnimationFrame(v5GestureFrame);
       }
     }
@@ -1138,33 +1365,31 @@
       const p = V5.pointers.get(e.pointerId);
       V5.pointers.delete(e.pointerId);
       if (e.pointerType === 'pen') {
-        // ペンを離したら万一残っていた pen エントリも掃除
-        for (const [id, pt] of V5.pointers) { if (pt.type === 'pen') V5.pointers.delete(id); }
+        v5ClearPens();
         return;
       }
       if (e.pointerType !== 'touch') return;
 
+      // TouchEvent 側で進行中のジェスチャーは pointercancel 等で誤終了させない（touchend のみで終了）
+      if (V5.touchMode && V5.g && V5.g.active) {
+        e.stopImmediatePropagation();
+        return;
+      }
+      // ピンチ直後の残留 pointerup / pointercancel が既存ハンドラへ漏れるのを防止
+      if (performance.now() - V5.gestureEndedAt < 120) {
+        e.stopImmediatePropagation();
+        return;
+      }
       if (V5.g && V5.g.active) {
         e.stopImmediatePropagation();
         if (v5Touches().length === 0) v5EndGesture(); else v5Rebase();
         return;
       }
-      if (!p || e.type !== 'pointerup') return;
-
-      // ダブルタップズーム（見る／動かす）
-      const tool = AppState.editorUi.activeTool || 'view';
-      if (tool !== 'view' && tool !== 'move') { V5.lastTap = null; return; }
-      const now = performance.now();
+      // TouchEvent 非対応環境向けのダブルタップフォールバック
+      if (!p || e.type !== 'pointerup' || 'ontouchstart' in window) return;
       const moved = Math.hypot(e.clientX - p.sx, e.clientY - p.sy);
-      if (moved > 12 || now - p.t0 > 400) { V5.lastTap = null; return; }
-      const lt = V5.lastTap;
-      if (lt && now - lt.t < 350 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 40) {
-        V5.lastTap = null;
-        const z = AppState.editorUi.zoom || 1;
-        v5AnimateZoom(e.clientX, e.clientY, z < 1.3 ? 1.6 : 1.0);
-      } else {
-        V5.lastTap = { t: now, x: e.clientX, y: e.clientY };
-      }
+      if (moved > 12 || performance.now() - p.t0 > 400) { V5.lastTap = null; return; }
+      v5HandleDoubleTap(e.clientX, e.clientY);
     }
 
     /* ---------- D. トラックパッド / Safari ジェスチャー ---------- */
@@ -1193,14 +1418,15 @@
       ['gesturestart', 'gesturechange', 'gestureend'].forEach((n) => {
         document.addEventListener(n, (e) => e.preventDefault(), { passive: false });
       });
-      // トラックパッド（タッチ無し）の gesture* はエディタ上でポインター基準ズームに利用
+      // トラックパッド（タッチ無し）の gesture* のみエディタ上でポインター基準ズームに利用
       const vp = document.getElementById('editor-viewport');
+      const hasTouchNow = () => Boolean(V5.touchList.length || v5Touches().length || (V5.g && V5.g.active));
       vp?.addEventListener('gesturestart', (e) => {
-        if (v5Touches().length) return;
+        if (hasTouchNow()) return;
         V5.gesture = { z: AppState.editorUi.zoom || 1 };
       });
       vp?.addEventListener('gesturechange', (e) => {
-        if (!V5.gesture || v5Touches().length) return;
+        if (!V5.gesture || hasTouchNow()) { V5.gesture = null; return; }
         v5ZoomAround(e.clientX, e.clientY, V5.gesture.z * e.scale);
       });
       vp?.addEventListener('gestureend', () => { if (V5.gesture) { V5.gesture = null; v5CommitZoom(); } });
@@ -1385,41 +1611,44 @@
           }
         });
 
-        // マルチタッチ：#editor-viewport へ capture 相で登録（既存ハンドラより先に実行）
+        // マルチタッチ：TouchEvent（iPad Safari最優先・passive:false）＋ PointerEvent を capture 相で登録
         const vp = document.getElementById('editor-viewport');
         if (vp) {
+          vp.addEventListener('touchstart', v5OnTouchStart, { capture: true, passive: false });
+          vp.addEventListener('touchmove', v5OnTouchMove, { capture: true, passive: false });
           vp.addEventListener('pointerdown', v5OnPointerDown, true);
           vp.addEventListener('pointermove', v5OnPointerMove, true);
           vp.addEventListener('pointerup', v5OnPointerUp, true);
           vp.addEventListener('pointercancel', v5OnPointerUp, true);
           vp.addEventListener('wheel', v5OnWheel, { capture: true, passive: false });
-          // iPad Safari で pointerup が欠落した場合のタッチ完全同期ガード
-          const v5TouchClean = (te) => {
-            if (!te.touches || te.touches.length === 0) {
-              for (const [id, pt] of V5.pointers) { if (pt.type === 'touch') V5.pointers.delete(id); }
-              if (V5.g && V5.g.active) v5EndGesture();
-            }
-          };
-          vp.addEventListener('touchend', v5TouchClean, { passive: true });
-          vp.addEventListener('touchcancel', v5TouchClean, { passive: true });
         }
-        const v11WinUp = (e) => {
+        // touchend / touchcancel は window capture で一元管理（ビューポート外で指を離しても確実に終了）
+        window.addEventListener('touchend', v5OnTouchEnd, { capture: true, passive: false });
+        window.addEventListener('touchcancel', v5OnTouchEnd, { capture: true, passive: false });
+
+        // window の pointerup/cancel は bubble 相で登録（vp capture の v5OnPointerUp より後に安全掃除）
+        const v5WinPointerUp = (e) => {
           V5.pointers.delete(e.pointerId);
-          if (e.pointerType === 'pen') {
-            for (const [id, pt] of V5.pointers) { if (pt.type === 'pen') V5.pointers.delete(id); }
-          }
-          // ビューポート外で指を離した場合も、ジェスチャーを確実に終了／再基準化
-          if (e.pointerType === 'touch' && V5.g && V5.g.active) {
+          if (e.pointerType === 'pen') v5ClearPens();
+          if (e.pointerType === 'touch' && !V5.touchMode && V5.g && V5.g.active) {
             if (v5Touches().length === 0) v5EndGesture(); else v5Rebase();
           }
         };
-        window.addEventListener('pointerup', v11WinUp, true);
-        window.addEventListener('pointercancel', v11WinUp, true);
-        ['touchstart', 'touchend', 'touchcancel'].forEach((n) =>
-          window.addEventListener(n, v11ReconcileTouches, { capture: true, passive: true }));
-        window.addEventListener('blur', () => {
+        window.addEventListener('pointerup', v5WinPointerUp, false);
+        window.addEventListener('pointercancel', v5WinPointerUp, false);
+
+        const v5ResetAll = () => {
           V5.pointers.clear();
+          V5.touchList = [];
+          V5.touchMode = false;
+          V5.tapCandidate = null;
           if (V5.g && V5.g.active) v5EndGesture();
+          else if (typeof V6 !== 'undefined' && V6.zoomSession && typeof v6SettleZoom === 'function') v6SettleZoom();
+        };
+        window.addEventListener('blur', v5ResetAll);
+        window.addEventListener('orientationchange', v5ResetAll);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') v5ResetAll();
         });
         v5BindGestureEvents();
 
@@ -1649,17 +1878,24 @@
       if (!V6.zoomSession) {
         const z0 = AppState.editorUi.zoom || 1;
         const r0 = stage.getBoundingClientRect();
-        V6.zoomSession = { zBase: z0, zCur: z0, left0: r0.left, top0: r0.top, tx: 0, ty: 0 };
+        V6.zoomSession = {
+          zBase: z0, zCur: z0,
+          left0: r0.left, top0: r0.top,
+          sl0: vp.scrollLeft, st0: vp.scrollTop,
+          tx: 0, ty: 0,
+        };
         stage.style.willChange = 'transform';
       }
 
       const S = V6.zoomSession;
+      const baseLeft = S.left0 - (vp.scrollLeft - S.sl0);
+      const baseTop = S.top0 - (vp.scrollTop - S.st0);
       const z0 = S.zCur;
       const z1 = v5ClampZoom(newZoom);
-      const sx = (cx - (S.left0 + S.tx)) / z0;
-      const sy = (cy - (S.top0 + S.ty)) / z0;
-      const tx = nx - S.left0 - sx * z1;
-      const ty = ny - S.top0 - sy * z1;
+      const sx = (cx - (baseLeft + S.tx)) / z0;
+      const sy = (cy - (baseTop + S.ty)) / z0;
+      const tx = nx - baseLeft - sx * z1;
+      const ty = ny - baseTop - sy * z1;
 
       S.tx = tx;
       S.ty = ty;
@@ -1669,11 +1905,23 @@
 
       stage.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${(z1 / S.zBase).toFixed(5)})`;
 
+      const pctText = `${Math.round(z1 * 100)}%`;
+      const zr = document.getElementById('btn-zoom-reset');
+      if (zr && zr.textContent !== pctText) zr.textContent = pctText;
+      const ml = document.getElementById('step6-map-zoom-label');
+      if (ml && ml.textContent !== pctText) ml.textContent = pctText;
+
       clearTimeout(V6.zoomCommitTimer);
-      V6.zoomCommitTimer = setTimeout(v6SettleZoom, 140);
+      V6.zoomCommitTimer = 0;
+      // 指が接地中（V5.g.active）は途中で確定させず、指を離したタイミング（v5EndGesture）で確定する
+      if (!(typeof V5 !== 'undefined' && V5.g && V5.g.active)) {
+        V6.zoomCommitTimer = setTimeout(v6SettleZoom, 140);
+      }
     };
 
     function v6SettleZoom() {
+      clearTimeout(V6.zoomCommitTimer);
+      V6.zoomCommitTimer = 0;
       const vp = document.getElementById('editor-viewport');
       const stage = document.getElementById('editor-paper-stage');
       const page = v4SafeActivePage();
@@ -1683,14 +1931,17 @@
       if (!page || !stage) return;
 
       const z1 = AppState.editorUi.zoom || 1;
+      const wantLeft = S && vp ? (S.left0 - (vp.scrollLeft - S.sl0) + S.tx) : null;
+      const wantTop = S && vp ? (S.top0 - (vp.scrollTop - S.st0) + S.ty) : null;
+
       stage.style.transform = '';
       stage.style.willChange = '';
       v6ApplyStageZoomCss(page, z1);
 
-      if (S && vp) {
+      if (S && vp && wantLeft !== null && wantTop !== null) {
         const r1 = stage.getBoundingClientRect();
-        vp.scrollLeft += r1.left - (S.left0 + S.tx);
-        vp.scrollTop += r1.top - (S.top0 + S.ty);
+        vp.scrollLeft += r1.left - wantLeft;
+        vp.scrollTop += r1.top - wantTop;
       }
 
       const target = v6TargetRasterScale(page, z1);
@@ -1706,6 +1957,7 @@
       saveState();
       V6.deferSave = false;
       clearTimeout(V6.zoomCommitTimer);
+      V6.zoomCommitTimer = 0;
       v6SettleZoom();
     };
 
@@ -1726,7 +1978,11 @@
     const _v6o_renderEditorAll = renderEditorAll;
     renderEditorAll = function () {
       V6.isZooming = false;
+      V6.zoomSession = null;
       clearTimeout(V6.zoomCommitTimer);
+      V6.zoomCommitTimer = 0;
+      const stage = document.getElementById('editor-paper-stage');
+      if (stage) { stage.style.transform = ''; stage.style.willChange = ''; }
       return _v6o_renderEditorAll.apply(this, arguments);
     };
 
@@ -1821,6 +2077,21 @@
 
     const _v6o_closeEditor = closeStep3NoteEditor;
     closeStep3NoteEditor = function () {
+      if (typeof V5 !== 'undefined') {
+        V5.pointers.clear();
+        V5.touchList = [];
+        V5.touchMode = false;
+        V5.tapCandidate = null;
+        V5.g = null;
+        cancelAnimationFrame(V5.raf);
+        V5.raf = 0;
+      }
+      V6.isZooming = false;
+      V6.zoomSession = null;
+      clearTimeout(V6.zoomCommitTimer);
+      V6.zoomCommitTimer = 0;
+      const stage = document.getElementById('editor-paper-stage');
+      if (stage) { stage.style.transform = ''; stage.style.willChange = ''; }
       v6FlushSaveState();
       return _v6o_closeEditor.apply(this, arguments);
     };
@@ -2319,11 +2590,17 @@
 
     const _v8o_setEditorActiveTool = setEditorActiveTool;
     setEditorActiveTool = function (tool) {
-      // モード切替時に残存ポインター・ドラッグ状態を確実にクリア
+      // モード切替時に残存ポインター・タッチ・ズーム状態を確実にクリア
       if (typeof V5 !== 'undefined') {
         V5.pointers.clear();
+        V5.touchList = [];
+        V5.touchMode = false;
+        V5.tapCandidate = null;
         V5.g = null;
+        cancelAnimationFrame(V5.raf);
+        V5.raf = 0;
       }
+      if (V6.zoomSession && typeof v6SettleZoom === 'function') v6SettleZoom();
       V8.dragCache = null;
       V8.emaPt = null;
       const hasSub = tool === 'pen' || tool === 'eraser' || tool === 'select' || tool === 'text';
@@ -2333,10 +2610,22 @@
 
     const _v8o_openEditor = openStep3NoteEditor;
     openStep3NoteEditor = function () {
-      if (typeof V5 !== 'undefined') { V5.pointers.clear(); V5.g = null; }
+      if (typeof V5 !== 'undefined') {
+        V5.pointers.clear();
+        V5.touchList = [];
+        V5.touchMode = false;
+        V5.tapCandidate = null;
+        V5.g = null;
+        cancelAnimationFrame(V5.raf);
+        V5.raf = 0;
+      }
       V8.dragCache = null;
       V6.isZooming = false;
       V6.zoomSession = null;
+      clearTimeout(V6.zoomCommitTimer);
+      V6.zoomCommitTimer = 0;
+      const stage = document.getElementById('editor-paper-stage');
+      if (stage) { stage.style.transform = ''; stage.style.willChange = ''; }
       const t = AppState.editorUi.activeTool || 'view';
       V8.subbarOpen = t === 'pen' || t === 'eraser' || t === 'select' || t === 'text';
       return _v8o_openEditor.apply(this, arguments);
@@ -2775,6 +3064,12 @@
               lg.checked = inp.checked;
               lbl.classList.add('v9-lg-done');
               lbl.appendChild(lg);
+              // WebKit で <label> が裏の <input> を二重トグルするのを防止
+              lbl.addEventListener('click', (e) => {
+                if (e.target.tagName === 'LG-SWITCH' || (e.target.closest && e.target.closest('lg-switch'))) {
+                  e.preventDefault();
+                }
+              });
               lg.addEventListener('change', () => {
                 if (inp.checked !== Boolean(lg.checked)) {
                   inp.checked = Boolean(lg.checked);
@@ -3105,7 +3400,7 @@
         if (dot) dot.style.height = `${Math.max(2, Math.min(13, val * 0.72))}px`;
         const pv = host.querySelector('#step4-pen-live-preview');
         if (pv) pv.style.height = `${Math.max(2, Math.min(20, val))}px`;
-        saveState();
+        V6.deferSave = true; saveState(); V6.deferSave = false;
       });
 
       host.querySelector('#step4-opacity-slider')?.addEventListener('input', (e) => {
@@ -3118,7 +3413,7 @@
         if (dot) dot.style.opacity = String(alpha);
         const pv = host.querySelector('#step4-pen-live-preview');
         if (pv) pv.style.opacity = String(alpha);
-        saveState();
+        V6.deferSave = true; saveState(); V6.deferSave = false;
       });
 
       v9UpgradeLiquidGlassControls(host);
@@ -3293,45 +3588,89 @@
     /* =====================================================================
        v10.0：ノート接続アニメーション／軽量スライダー同期
        ===================================================================== */
-    const V10 = { busy: false };
+    const V10 = { busy: false, timers: [], openingCard: null, syncTimer: 0 };
 
     function v10Toast(text, ms) {
       const t = document.getElementById('v10-toast');
       if (!t) return;
       const tb = document.getElementById('editor-main-toolbar');
-      const bottom = tb ? tb.getBoundingClientRect().bottom : 90;
+      const bottom = tb ? tb.getBoundingClientRect().bottom : 89;
       t.textContent = text;
-      t.style.top = Math.round(bottom + 28) + 'px';
+      t.style.top = Math.round(bottom + 18) + 'px';
       t.classList.add('is-on');
-      setTimeout(() => t.classList.remove('is-on'), ms);
+      clearTimeout(V10.toastTimer);
+      V10.toastTimer = setTimeout(() => t.classList.remove('is-on'), ms);
+    }
+
+    function v10ClearOpenTimers() {
+      V10.timers.forEach((id) => clearTimeout(id));
+      V10.timers = [];
+    }
+
+    function v10CancelOpen(returnHome = false) {
+      v10ClearOpenTimers();
+      document.getElementById('v10-open-dark-wrap')?.classList.remove('is-on');
+      document.getElementById('v10-connecting-dim')?.classList.remove('is-on');
+      document.getElementById('v10-open-layer')?.classList.remove('is-on');
+      if (V10.openingCard) {
+        V10.openingCard.classList.remove('v13-opening');
+        V10.openingCard = null;
+      }
+      V10.busy = false;
+      if (returnHome && AppState.currentView === 'editor' && typeof closeStep3NoteEditor === 'function') {
+        closeStep3NoteEditor();
+      }
+      showSnackbar('接続をキャンセルしました', { duration: 1500 });
     }
 
     function initV10Features() {
+      document.getElementById('v10-open-cancel-1')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        v10CancelOpen(false);
+      });
+      document.getElementById('v10-open-cancel-2')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        v10CancelOpen(true);
+      });
+
       const origOpen = window.openNoteEditor;
       if (typeof origOpen === 'function') {
         window.openNoteEditor = function (noteId) {
           if (V10.busy) return;
           if (AppState.currentView === 'editor') { origOpen(noteId); return; }
           const layer = document.getElementById('v10-open-layer');
-          const dark = document.getElementById('v10-open-dark');
+          const darkWrap = document.getElementById('v10-open-dark-wrap');
           const dim = document.getElementById('v10-connecting-dim');
-          if (!layer || !dark || !dim) { origOpen(noteId); return; }
+          if (!layer || !darkWrap || !dim) { origOpen(noteId); return; }
+
           V10.busy = true;
+          v10ClearOpenTimers();
+          // クリックされたノートカードを赤い枠で強調（IMG_5638 準拠）
+          const cardEl = document.querySelector(`.note-card-wrap[data-note-id="${CSS.escape(noteId)}"]`);
+          if (cardEl) {
+            cardEl.classList.add('v13-opening');
+            V10.openingCard = cardEl;
+          }
           layer.classList.add('is-on');
-          dark.classList.add('is-on');                       // ① 0.5秒：中央ダーク＋ローディング
-          setTimeout(() => {
-            dark.classList.remove('is-on');
-            origOpen(noteId);                                  // ノート画面へ
-            setTimeout(() => {                                 // ② 0.3秒後に「接続中…」0.5秒
+          darkWrap.classList.add('is-on');                   // ① 0.5秒：中央ダーク四角＋赤キャンセル
+          V10.timers.push(setTimeout(() => {
+            darkWrap.classList.remove('is-on');
+            if (V10.openingCard) {
+              V10.openingCard.classList.remove('v13-opening');
+              V10.openingCard = null;
+            }
+            origOpen(noteId);                                // ノート画面へ
+            V10.timers.push(setTimeout(() => {               // ② 0.3秒後にコンパクト「接続中…」0.5秒
               dim.classList.add('is-on');
-              setTimeout(() => {
+              V10.timers.push(setTimeout(() => {
                 dim.classList.remove('is-on');
                 layer.classList.remove('is-on');
                 V10.busy = false;
-                v10Toast('接続しました。', 1700);              // ③ ツールバー直下に表示
-              }, 500);
-            }, 300);
-          }, 500);
+                V10.timers = [];
+                v10Toast('接続しました。', 1700);            // ③ ツールバー直下にコンパクト表示
+              }, 500));
+            }, 300));
+          }, 500));
         };
       }
 
@@ -3344,6 +3683,156 @@
       document.addEventListener('input', (e) => { if (e.target && e.target.type === 'range') sync(e.target); }, true);
       document.addEventListener('click', () => setTimeout(syncAll, 60), true);
       syncAll();
+    }
+
+    /* =====================================================================
+       v13.0：同期中の上部バー表示（IMG_5642）／ホーム＋7項目メニュー（IMG_5641）／タブ履歴ボタン（IMG_5643）
+       ===================================================================== */
+    function initV13Features() {
+      try {
+        // 1. 同期中の上部バー表示＆Cancelバッジ（IMG_5642 準拠）
+        const endTopbarSync = (cancelled = false) => {
+          clearTimeout(V10.syncTimer);
+          V10.syncTimer = 0;
+          Step2Ui.isSyncing = false;
+          document.getElementById('icon-cloud-sync')?.classList.remove('is-spinning');
+          document.getElementById('v13-sync-status')?.classList.add('hidden');
+          document.getElementById('v13-sync-cancel-badge')?.classList.add('hidden');
+          document.getElementById('home-user-profile')?.classList.remove('hidden');
+          if (cancelled) showSnackbar('同期をキャンセルしました', { duration: 1600 });
+        };
+
+        const v13TriggerCloudSync = () => {
+          if (Step2Ui.isSyncing) {
+            endTopbarSync(true);
+            return;
+          }
+          Step2Ui.isSyncing = true;
+          const folder = typeof findFolderById === 'function' ? findFolderById(AppState.selectedFolderId) : null;
+          const label = document.getElementById('v13-sync-label');
+          if (label) label.textContent = `${folder ? folder.name : 'マイボックス'} の同期中です`;
+
+          document.getElementById('home-user-profile')?.classList.add('hidden');
+          document.getElementById('v13-sync-status')?.classList.remove('hidden');
+          document.getElementById('v13-sync-cancel-badge')?.classList.remove('hidden');
+          document.getElementById('icon-cloud-sync')?.classList.add('is-spinning');
+
+          V10.syncTimer = setTimeout(() => {
+            AppState.notes.forEach((n) => { n.cloudSynced = true; });
+            saveState();
+            endTopbarSync(false);
+            if (AppState.currentView === 'home') renderHomeView();
+            showSnackbar('同期が完了しました（すべてのノートが最新です）', { duration: 2200 });
+          }, 1600);
+        };
+        window.triggerCloudSync = v13TriggerCloudSync;
+        document.getElementById('btn-cloud-sync')?.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          v13TriggerCloudSync();
+        }, true);
+
+        // 2. ホーム画面「＋」7項目ポップオーバー＆インポートサブメニュー（IMG_5641 準拠）
+        const addMenu = document.getElementById('v5-home-add-menu');
+        if (addMenu) {
+          const renderHomeAddMain = () => {
+            addMenu.innerHTML = `
+              <button type="button" class="v5-menu-item" role="menuitem" data-v5-home="blank">
+                <span class="material-symbols-outlined">note_add</span><span>新規ノート作成</span>
+              </button>
+              <button type="button" class="v5-menu-item" role="menuitem" data-v5-home="camera">
+                <span class="material-symbols-outlined">photo_camera</span><span>カメラから読み込む</span>
+              </button>
+              <button type="button" class="v5-menu-item" role="menuitem" data-v5-home="image">
+                <span class="material-symbols-outlined">photo_library</span><span>写真／アルバムから読み込む</span>
+              </button>
+              <button type="button" class="v5-menu-item" role="menuitem" data-v13-home-sub="import">
+                <span class="material-symbols-outlined">download</span><span>インポート</span>
+                <span class="material-symbols-outlined v13-chev">chevron_right</span>
+              </button>
+              <button type="button" class="v5-menu-item" role="menuitem" data-v5-home="link">
+                <span class="material-symbols-outlined">cloud_download</span><span>リンクからノートを開く</span>
+              </button>
+              <button type="button" class="v5-menu-item" role="menuitem" data-v5-home="folder">
+                <span class="material-symbols-outlined">create_new_folder</span><span>フォルダ作成</span>
+              </button>
+              <button type="button" class="v5-menu-item" role="menuitem" data-v5-home="join-box">
+                <span class="material-symbols-outlined">group_add</span><span>ボックスに参加</span>
+              </button>
+            `;
+          };
+          renderHomeAddMain();
+
+          const _v13o_toggleHomeMenu = v5ToggleHomeMenu;
+          v5ToggleHomeMenu = function (force) {
+            const willShow = typeof force === 'boolean' ? force : addMenu.classList.contains('hidden');
+            if (willShow) renderHomeAddMain();
+            const r = _v13o_toggleHomeMenu.apply(this, arguments);
+            const btn = document.getElementById('btn-topbar-new-note');
+            if (willShow && btn) {
+              const br = btn.getBoundingClientRect();
+              addMenu.style.top = `${Math.round(br.bottom + 8)}px`;
+              addMenu.style.right = `${Math.max(8, Math.round(window.innerWidth - br.right - 2))}px`;
+            }
+            return r;
+          };
+
+          addMenu.addEventListener('click', (e) => {
+            if (e.target.closest('[data-v13-home-sub="import"]')) {
+              e.stopImmediatePropagation();
+              addMenu.innerHTML = `
+                <div class="v6-menu-sub-header">
+                  <button type="button" class="v6-menu-back" data-v13-home-back><span class="material-symbols-outlined" style="font-size:18px;">chevron_left</span>戻る</button>
+                  <span class="v6-menu-sub-title">インポート</span><span class="w-10"></span>
+                </div>
+                <button type="button" class="v5-menu-item" role="menuitem" data-v5-home="pdf">
+                  <span class="material-symbols-outlined">picture_as_pdf</span><span>PDFから新規ノート作成</span>
+                </button>
+                <button type="button" class="v5-menu-item" role="menuitem" data-v5-home="image">
+                  <span class="material-symbols-outlined">image</span><span>画像から新規ノート作成</span>
+                </button>
+              `;
+              return;
+            }
+            if (e.target.closest('[data-v13-home-back]')) {
+              e.stopImmediatePropagation();
+              renderHomeAddMain();
+              return;
+            }
+            if (e.target.closest('[data-v5-home="join-box"]')) {
+              e.stopImmediatePropagation();
+              v5ToggleHomeMenu(false);
+              if (typeof openStep6SystemOptionsModal === 'function') {
+                openStep6SystemOptionsModal();
+                if (typeof v6SwitchSysOptView === 'function') v6SwitchSysOptView('sysopt-participation-subview', '授業参加設定');
+              }
+            }
+          }, true);
+        }
+
+        // 3. エディタタブバー右端の赤い履歴アイコン（IMG_5643 準拠）
+        const _v13o_renderTabs = renderEditorTabBar;
+        renderEditorTabBar = function () {
+          const r = _v13o_renderTabs.apply(this, arguments);
+          const wrap = document.getElementById('editor-tab-bar-wrap');
+          if (wrap && !wrap.classList.contains('hidden') && !wrap.querySelector('.v13-tab-history-btn')) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'v13-tab-history-btn';
+            btn.title = '最近使ったノート履歴';
+            btn.setAttribute('aria-label', '最近使ったノート履歴');
+            btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:20px;">schedule</span>';
+            btn.addEventListener('click', () => {
+              const cnt = (AppState.editorUi.openTabIds || []).length;
+              showSnackbar(`現在 ${cnt} 件のノートタブを開いています`, { duration: 1800 });
+            });
+            wrap.appendChild(btn);
+          }
+          return r;
+        };
+      } catch (err) {
+        console.error('[v13] init failed', err);
+      }
     }
 
     function initApp() {
@@ -3369,6 +3858,7 @@
         if (typeof initV8Features === 'function') initV8Features();   // v8.0
         if (typeof initV9Features === 'function') initV9Features();   // v9.0
         if (typeof initV10Features === 'function') initV10Features(); // v10.0
+        if (typeof initV13Features === 'function') initV13Features(); // v13.0
 
         // 4. Step 1 単体実行時のプレビューパネル表示＆イベント設定
         bindStep1PreviewEvents();
