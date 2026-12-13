@@ -744,9 +744,6 @@
       }
       v4PlaceImageOnActivePage(dataUrl, cv.width, cv.height);
       v4CloseCamera();
-      showSnackbar(AppState.systemOptions.saveCapturedMediaToAlbum
-        ? '撮影した画像を配置し、端末にも保存しました'
-        : '撮影した画像を配置しました');
     }
 
     /* ---------- J. イベント登録（initApp から呼び出し） ---------- */
@@ -1451,8 +1448,11 @@
     function v5CreateNoteWithPages(baseTitle, pages) {
       const nowInfo = formatNowTimestamp(new Date());
       let folderId = AppState.selectedFolderId;
+      if (typeof window.v16CanCreateInFolder === 'function' && !window.v16CanCreateInFolder(folderId, true)) {
+        return null;
+      }
       const fNode = findFolderById(folderId);
-      if (!fNode || fNode.id === 'calendar' || fNode.disabled || fNode.id === 'sharedbox' || /archive/i.test(String(fNode.id))) {
+      if (!fNode || fNode.id === 'calendar' || fNode.disabled || fNode.id === 'classbox' || fNode.id === 'sharedbox' || /archive/i.test(String(fNode.id))) {
         folderId = 'mybox';
       }
       const base = (baseTitle || nowInfo.dateKey).trim() || nowInfo.dateKey;
@@ -1466,11 +1466,15 @@
         folderId,
         updatedAt: nowInfo.updatedAt,
         dateKey: nowInfo.dateKey,
+        updatedMs: Date.now(),
         cloudSynced: true,
         isSharedLesson: folderId.startsWith('shared_'),
         submitted: false,
         pages,
       };
+      if (typeof window.v16PrepareNewNote === 'function') {
+        window.v16PrepareNewNote(note, folderId);
+      }
       pages.forEach((p) => v4EnsureLayers(p));
       AppState.notes.unshift(note);
       AppState.editorUi.activeLayerId = 'student';      // 書き込み先は「自分のノート」
@@ -1478,6 +1482,9 @@
       renderHomeView();
       openNoteEditor(note.id);
       AppState.editorUi.activeLayerId = 'student';
+      if (typeof window.v16PushNewBoxNote === 'function') {
+        window.v16PushNewBoxNote(note);
+      }
       return note;
     }
 
@@ -1528,11 +1535,10 @@
           await new Promise((r) => setTimeout(r, 0));
         }
         if (!pages.length) throw new Error('no pages');
-        const note = v5CreateNoteWithPages(file.name.replace(/\.pdf$/i, ''), pages);
-        showSnackbar(`「${note.title}」を作成しました（${pages.length}ページ・背景レイヤーはロック済み）`, { duration: 4500 });
+        v5CreateNoteWithPages(file.name.replace(/\.pdf$/i, ''), pages);
       } catch (err) {
         console.error('[v5] PDF→note failed', err);
-        showSnackbar('PDFからノートを作成できませんでした（壊れた／パスワード付きファイルの可能性があります）。');
+        v14ShowLiquidGlassAlert('PDFを読み込めませんでした', '壊れたファイルまたはパスワード付きPDFの可能性があります。');
       } finally {
         hideStep6WaitOverlay();
       }
@@ -1540,12 +1546,13 @@
 
     function v5CreateNoteFromImage(file) {
       if (!file) return;
+      if (typeof window.v16CanCreateInFolder === 'function' && !window.v16CanCreateInFolder(AppState.selectedFolderId, true)) return;
       const reader = new FileReader();
       showStep6WaitOverlay('画像を読み込んでノートを作成中...');
-      reader.onerror = () => { hideStep6WaitOverlay(); showSnackbar('画像を読み込めませんでした。'); };
+      reader.onerror = () => { hideStep6WaitOverlay(); v14ShowLiquidGlassAlert('画像を読み込めませんでした', '対応している画像形式かご確認ください。'); };
       reader.onload = () => {
         const img = new Image();
-        img.onerror = () => { hideStep6WaitOverlay(); showSnackbar('画像を読み込めませんでした。'); };
+        img.onerror = () => { hideStep6WaitOverlay(); v14ShowLiquidGlassAlert('画像を読み込めませんでした', '対応している画像形式かご確認ください。'); };
         img.onload = () => {
           try {
             const max = 2600;
@@ -1560,11 +1567,10 @@
             c.imageSmoothingQuality = 'high';
             const src = v11FitJpeg(cv, v11Budget(1));
             const page = v5MakeBgPage(src, img.naturalWidth, img.naturalHeight);
-            const note = v5CreateNoteWithPages(file.name.replace(/\.[^.]+$/, ''), [page]);
-            showSnackbar(`「${note.title}」を作成しました`);
+            v5CreateNoteWithPages(file.name.replace(/\.[^.]+$/, ''), [page]);
           } catch (err) {
             console.error('[v5] image→note failed', err);
-            showSnackbar('画像からノートを作成できませんでした。');
+            v14ShowLiquidGlassAlert('画像からノートを作成できませんでした', '画像サイズが大きすぎるか、破損している可能性があります。');
           } finally {
             hideStep6WaitOverlay();
           }
@@ -1681,7 +1687,9 @@
             else if (k === 'image') document.getElementById('v5-note-image-input')?.click();
             return;
           }
-          if (menu && !menu.classList.contains('hidden')) v5ToggleHomeMenu(false);
+          if (menu && !menu.classList.contains('hidden') && !(t.closest && t.closest('#v5-home-add-menu'))) {
+            v5ToggleHomeMenu(false);
+          }
         }, true);
         window.addEventListener('resize', () => v5ToggleHomeMenu(false));
         document.getElementById('v5-note-pdf-input')?.addEventListener('change', (e) => {
@@ -2352,9 +2360,9 @@
             const k = bi.dataset.v6Brand;
             if (k === 'customize') openStep6CustomizeModal();
             else if (k === 'account') openStep6AboutModal();
-            else if (k === 'copyright') showSnackbar('AmiMoji ClassRoom M3 再現版 — © Educational Simulation', { duration: 3000 });
-            else if (k === 'supportlog') showSnackbar('サポートログの記録を準備しました');
-            else if (k === 'logout') showSnackbar('ログアウト確認（デモ環境のためログイン維持中）');
+            else if (k === 'copyright') v14ShowLiquidGlassAlert('著作権情報', 'AmiMoji ClassRoom — Material 3 Edition\nクラウド対応・学習支援デジタルノートアプリ');
+            else if (k === 'supportlog') window.v16ExportSupportLog?.();
+            else if (k === 'logout') document.getElementById('step6-logout-modal')?.classList.remove('hidden');
             return;
           }
           const hi = t.closest && t.closest('[data-v5-home]');
@@ -2370,28 +2378,13 @@
             if (k === 'folder') {
               e.stopImmediatePropagation();
               v5ToggleHomeMenu(false);
-              const name = window.prompt('作成するフォルダ名を入力してください', '新しいフォルダ');
-              if (name && name.trim()) {
-                const parent = findFolderById('mybox');
-                if (parent) {
-                  parent.children = parent.children || [];
-                  parent.children.push({ id: generateId('fld'), name: name.trim(), icon: 'folder', type: 'subfolder', disabled: false, children: [] });
-                  if (!AppState.expandedFolderIds.includes('mybox')) AppState.expandedFolderIds.push('mybox');
-                  saveState(); renderHomeView();
-                  showSnackbar(`フォルダ「${name.trim()}」を作成しました`);
-                }
-              }
+              window.v16OpenCreateBoxModal?.('folder');
               return;
             }
             if (k === 'link') {
               e.stopImmediatePropagation();
               v5ToggleHomeMenu(false);
-              const link = window.prompt('共有リンクまたはノートタイトルを入力してください');
-              if (link && link.trim()) {
-                const found = AppState.notes.find((n) => link.includes(n.id) || n.title === link.trim());
-                if (found) openNoteEditor(found.id);
-                else showSnackbar('該当するノートが見つかりませんでした');
-              }
+              window.v16OpenCreateBoxModal?.('link');
               return;
             }
           }
@@ -3051,35 +3044,42 @@
     function v9UpgradeLiquidGlassControls(root = document) {
       if (!V9.lgReady) return;
       try {
-        // 1. <lg-switch> への置き換え（裏のネイティブ <input id="opt-..."> と双方向同期）
+        // 1. <lg-switch> への置き換え（<label class="m3-switch"> の外・直後に配置して二重labelとクリック抑止を解消）
         if (customElements.get('lg-switch')) {
           root.querySelectorAll('label.m3-switch').forEach((lbl) => {
             const inp = lbl.querySelector('input[type="checkbox"]');
             if (!inp) return;
-            let lg = lbl.querySelector('lg-switch');
-            if (!lg) {
-              lg = document.createElement('lg-switch');
-              lg.setAttribute('aria-label', lbl.closest('.step6-opt-row, .step6-opt-subrow')?.querySelector('span')?.textContent?.trim() || 'toggle');
-              if (inp.checked) lg.setAttribute('checked', '');
-              lg.checked = inp.checked;
-              lbl.classList.add('v9-lg-done');
-              lbl.appendChild(lg);
-              // WebKit で <label> が裏の <input> を二重トグルするのを防止
-              lbl.addEventListener('click', (e) => {
-                if (e.target.tagName === 'LG-SWITCH' || (e.target.closest && e.target.closest('lg-switch'))) {
-                  e.preventDefault();
-                }
-              });
-              lg.addEventListener('change', () => {
-                if (inp.checked !== Boolean(lg.checked)) {
-                  inp.checked = Boolean(lg.checked);
-                  inp.dispatchEvent(new Event('change', { bubbles: true }));
-                }
-              });
-              inp.addEventListener('change', () => { lg.checked = inp.checked; });
-            } else {
-              lg.checked = inp.checked;
+            if (lbl.dataset.lgUpgraded === '1') {
+              const ex = lbl._lgSwitch || (lbl.nextElementSibling?.tagName === 'LG-SWITCH' ? lbl.nextElementSibling : null);
+              if (ex) {
+                const want = Boolean(inp.checked);
+                if (Boolean(ex.checked) !== want) ex.checked = want;
+              }
+              return;
             }
+            // 旧配置で内側に入っていた場合の後始末
+            lbl.querySelectorAll('lg-switch').forEach((old) => old.remove());
+
+            const lg = document.createElement('lg-switch');
+            lg.setAttribute('aria-label', lbl.closest('.step6-opt-row, .step6-opt-subrow')?.querySelector('span')?.textContent?.trim() || 'toggle');
+            if (inp.checked) lg.setAttribute('checked', '');
+            lg.checked = Boolean(inp.checked);
+            lbl.dataset.lgUpgraded = '1';
+            lbl._lgSwitch = lg;
+            lbl.classList.add('v9-lg-done');
+            lbl.insertAdjacentElement('afterend', lg);
+
+            lg.addEventListener('change', () => {
+              const next = Boolean(lg.checked);
+              if (inp.checked !== next) {
+                inp.checked = next;
+                inp.dispatchEvent(new Event('change', { bubbles: true }));
+              }
+            });
+            inp.addEventListener('change', () => {
+              const next = Boolean(inp.checked);
+              if (Boolean(lg.checked) !== next) lg.checked = next;
+            });
           });
         }
 
@@ -3695,14 +3695,17 @@
           clearTimeout(V10.syncTimer);
           V10.syncTimer = 0;
           Step2Ui.isSyncing = false;
-          document.getElementById('icon-cloud-sync')?.classList.remove('is-spinning');
+          document.getElementById('v13-sync-status')?.classList.remove('is-visible');
           document.getElementById('v13-sync-status')?.classList.add('hidden');
           document.getElementById('v13-sync-cancel-badge')?.classList.add('hidden');
           document.getElementById('home-user-profile')?.classList.remove('hidden');
-          if (cancelled) showSnackbar('同期をキャンセルしました', { duration: 1600 });
         };
 
         const v13TriggerCloudSync = () => {
+          if (typeof window.v16RunTopbarSync === 'function') {
+            window.v16RunTopbarSync();
+            return;
+          }
           if (Step2Ui.isSyncing) {
             endTopbarSync(true);
             return;
@@ -3710,19 +3713,17 @@
           Step2Ui.isSyncing = true;
           const folder = typeof findFolderById === 'function' ? findFolderById(AppState.selectedFolderId) : null;
           const label = document.getElementById('v13-sync-label');
-          if (label) label.textContent = `${folder ? folder.name : 'マイボックス'} の同期中です`;
+          if (label) label.textContent = `${folder ? folder.name : 'マイボックス'} を同期中です`;
 
-          document.getElementById('home-user-profile')?.classList.add('hidden');
           document.getElementById('v13-sync-status')?.classList.remove('hidden');
+          document.getElementById('v13-sync-status')?.classList.add('is-visible');
           document.getElementById('v13-sync-cancel-badge')?.classList.remove('hidden');
-          document.getElementById('icon-cloud-sync')?.classList.add('is-spinning');
 
           V10.syncTimer = setTimeout(() => {
             AppState.notes.forEach((n) => { n.cloudSynced = true; });
             saveState();
             endTopbarSync(false);
             if (AppState.currentView === 'home') renderHomeView();
-            showSnackbar('同期が完了しました（すべてのノートが最新です）', { duration: 2200 });
           }, 1600);
         };
         window.triggerCloudSync = v13TriggerCloudSync;
@@ -3732,7 +3733,7 @@
           v13TriggerCloudSync();
         }, true);
 
-        // 2. ホーム画面「＋」7項目ポップオーバー＆インポートサブメニュー（IMG_5641 準拠）
+        // 2. ホーム画面「＋」ポップオーバー＆インポートサブメニュー＆クラス/共有メニュー
         const addMenu = document.getElementById('v5-home-add-menu');
         if (addMenu) {
           const renderHomeAddMain = () => {
@@ -3756,8 +3757,15 @@
               <button type="button" class="v5-menu-item" role="menuitem" data-v5-home="folder">
                 <span class="material-symbols-outlined">create_new_folder</span><span>フォルダ作成</span>
               </button>
-              <button type="button" class="v5-menu-item" role="menuitem" data-v5-home="join-box">
-                <span class="material-symbols-outlined">group_add</span><span>ボックスに参加</span>
+              <div class="m3-divider"></div>
+              <button type="button" class="v5-menu-item" role="menuitem" data-v16-home="create-class">
+                <span class="material-symbols-outlined">school</span><span>クラスを作成</span>
+              </button>
+              <button type="button" class="v5-menu-item" role="menuitem" data-v16-home="join-code">
+                <span class="material-symbols-outlined">group_add</span><span>クラスに参加</span>
+              </button>
+              <button type="button" class="v5-menu-item" role="menuitem" data-v16-home="create-shared">
+                <span class="material-symbols-outlined">folder_shared</span><span>共有フォルダを作成</span>
               </button>
             `;
           };
@@ -3799,13 +3807,14 @@
               renderHomeAddMain();
               return;
             }
-            if (e.target.closest('[data-v5-home="join-box"]')) {
+            const v16Act = e.target.closest('[data-v16-home]')?.dataset?.v16Home;
+            if (v16Act) {
               e.stopImmediatePropagation();
               v5ToggleHomeMenu(false);
-              if (typeof openStep6SystemOptionsModal === 'function') {
-                openStep6SystemOptionsModal();
-                if (typeof v6SwitchSysOptView === 'function') v6SwitchSysOptView('sysopt-participation-subview', '授業参加設定');
-              }
+              if (v16Act === 'create-class') window.v16OpenCreateBoxModal?.('class');
+              else if (v16Act === 'create-shared') window.v16OpenCreateBoxModal?.('shared');
+              else if (v16Act === 'join-code') window.v16OpenCodeModal?.();
+              return;
             }
           }, true);
         }
@@ -3822,9 +3831,9 @@
             btn.title = '最近使ったノート履歴';
             btn.setAttribute('aria-label', '最近使ったノート履歴');
             btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:20px;">schedule</span>';
-            btn.addEventListener('click', () => {
-              const cnt = (AppState.editorUi.openTabIds || []).length;
-              showSnackbar(`現在 ${cnt} 件のノートタブを開いています`, { duration: 1800 });
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              window.v16ToggleTabHistoryMenu?.(btn);
             });
             wrap.appendChild(btn);
           }
@@ -3851,16 +3860,29 @@
       { id: 'paper',       label: 'ページ設定',     shortLabel: '用紙',       icon: 'description',  dynamic: true, onClick: () => openEditorPaperSettingsModal() },
     ];
 
-    function v14ShowLiquidGlassAlert(title, message) {
+    let _v14AlertActionCb = null;
+    function v14ShowLiquidGlassAlert(title, message, options = {}) {
       const bd = document.getElementById('v14-lg-alert-backdrop');
       const ttl = document.getElementById('v14-lg-alert-title');
       const msg = document.getElementById('v14-lg-alert-msg');
       const ok = document.getElementById('v14-lg-alert-ok');
+      const actBtn = document.getElementById('v16-lg-alert-action');
       if (!bd) return;
       if (ttl) ttl.textContent = title || 'お知らせ';
       if (msg) msg.textContent = message || '';
+      if (ok) ok.textContent = options.okLabel || 'OK';
+      if (actBtn) {
+        if (options.actionLabel && typeof options.onAction === 'function') {
+          _v14AlertActionCb = options.onAction;
+          actBtn.textContent = options.actionLabel;
+          actBtn.classList.remove('hidden');
+        } else {
+          _v14AlertActionCb = null;
+          actBtn.classList.add('hidden');
+        }
+      }
       bd.classList.remove('hidden');
-      setTimeout(() => ok?.focus?.(), 20);
+      setTimeout(() => (actBtn && !actBtn.classList.contains('hidden') ? actBtn : ok)?.focus?.(), 20);
     }
     window.v14ShowLiquidGlassAlert = v14ShowLiquidGlassAlert;
 
@@ -4633,9 +4655,10 @@
         }
       }
 
-      // 3. Notes & changed pages only
+      // 3. Notes & changed pages only (個人マイボックスノートのみ。クラス／共有ボックスは専用同期を使用)
       for (const note of (AppState.notes || [])) {
         if (V15.syncCancelRequested) break;
+        if (note.boxKind === 'class' || note.boxKind === 'shared') continue;
         const pages = Array.isArray(note.pages) ? note.pages : [];
         let noteTouched = false;
 
@@ -4740,7 +4763,19 @@
             try {
               if (remoteWs.theme) AppState.theme = remoteWs.theme;
               if (remoteWs.mode) AppState.mode = remoteWs.mode;
-              if (Array.isArray(remoteWs.folders) && remoteWs.folders.length) AppState.folders = remoteWs.folders;
+              if (Array.isArray(remoteWs.folders) && remoteWs.folders.length) {
+                const curClass = findFolderById('classbox');
+                const curShared = findFolderById('sharedbox');
+                AppState.folders = remoteWs.folders;
+                if (curClass?.children?.length) {
+                  const nf = findFolderById('classbox');
+                  if (nf && (!nf.children || !nf.children.length)) nf.children = curClass.children;
+                }
+                if (curShared?.children?.length) {
+                  const sf = findFolderById('sharedbox');
+                  if (sf && (!sf.children || !sf.children.length)) sf.children = curShared.children;
+                }
+              }
               if (Array.isArray(remoteWs.expandedFolderIds)) AppState.expandedFolderIds = remoteWs.expandedFolderIds;
               if (remoteWs.systemOptions) AppState.systemOptions = { ...AppState.systemOptions, ...remoteWs.systemOptions };
               if (Array.isArray(remoteWs.penPresets) && remoteWs.penPresets.length) AppState.penPresets = remoteWs.penPresets;
@@ -4795,6 +4830,11 @@
         // 3. Push any local-only or newer local notes & workspace changes
         await v15PushDirty(!manual);
 
+        // 4. [v16.0] クラスボックス＆共有ボックス同期
+        if (typeof window.v16SyncAllBoxes === 'function' && !V15.syncCancelRequested) {
+          await window.v16SyncAllBoxes(manual);
+        }
+
         V15.lastSyncAt = Date.now();
         V15.applyingRemote = true;
         try { saveState(); } finally { V15.applyingRemote = false; }
@@ -4827,7 +4867,7 @@
           'データベースへのアクセスが拒否されました。Firebase コンソールの Firestore Database > ルール に同梱の firestore.rules を設定してください。'
         );
       } else {
-        showSnackbar('クラウド同期に失敗しました（オフラインまたはネットワークを確認してください）', { duration: 3200 });
+        v14ShowLiquidGlassAlert('クラウド同期に失敗しました', 'オフラインまたはネットワーク接続が不安定です。接続を確認してもう一度お試しください。');
       }
     }
 
@@ -4906,7 +4946,6 @@
           await signInWithPopup(V15.auth, provider);
           localStorage.setItem(V15_AUTH_CHOICE_KEY, 'google');
           v15HideLoginScreen();
-          showSnackbar('Google アカウントでログインしました（クラウド同期 ON）', { duration: 2400 });
         } catch (popErr) {
           const code = popErr?.code || '';
           if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
@@ -4943,10 +4982,10 @@
       try { localStorage.setItem(V15_AUTH_CHOICE_KEY, 'guest'); } catch (_) {}
       v15HideLoginScreen();
       if (!V15.user) v15UpdateUserProfileUI(null);
-      showSnackbar('ゲストモードで開始しました（右上のアプリアイコンからいつでもログインできます）', { duration: 2800 });
     }
 
     async function v15SignOut(returnToLogin = true) {
+      if (typeof window.v16OnSignOut === 'function') window.v16OnSignOut();
       if (V15.unsubNotes) { try { V15.unsubNotes(); } catch (_) {} V15.unsubNotes = null; }
       clearTimeout(V15.pushTimer);
       V15.pushTimer = 0;
@@ -5049,17 +5088,21 @@
           e.stopImmediatePropagation();
           document.getElementById('step6-logout-modal')?.classList.add('hidden');
           await v15SignOut(true);
-          showSnackbar('ログアウトしました', { duration: 1800 });
         }, true);
 
         // 5. ホーム上部クラウド同期ボタン＆エディタ右ドック同期ボタンを Firestore 同期へ連動
         document.getElementById('btn-cloud-sync')?.addEventListener('click', async (e) => {
+          if (typeof window.v16RunTopbarSync === 'function') {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            window.v16RunTopbarSync();
+            return;
+          }
           if (!V15.user) {
             e.preventDefault();
             e.stopImmediatePropagation();
             saveState();
-            showSnackbar('ゲストモードのためローカル保存しました。クラウド同期には Google ログインが必要です。', {
-              duration: 3600,
+            v14ShowLiquidGlassAlert('ゲストモードで動作中', 'クラウド同期を有効にするには Google でログインしてください。', {
               actionLabel: 'Google でログイン',
               onAction: () => v15SignInWithGoogle(),
             });
@@ -5071,25 +5114,7 @@
             V15.syncCancelRequested = true;
             return;
           }
-          const folder = typeof findFolderById === 'function' ? findFolderById(AppState.selectedFolderId) : null;
-          const label = document.getElementById('v13-sync-label');
-          if (label) label.textContent = `${folder ? folder.name : 'マイボックス'} の同期中です`;
-          document.getElementById('home-user-profile')?.classList.add('hidden');
-          document.getElementById('v13-sync-status')?.classList.remove('hidden');
-          document.getElementById('v13-sync-cancel-badge')?.classList.remove('hidden');
-          document.getElementById('icon-cloud-sync')?.classList.add('is-spinning');
-
-          const ok = await v15FullSync(true);
-
-          document.getElementById('icon-cloud-sync')?.classList.remove('is-spinning');
-          document.getElementById('v13-sync-status')?.classList.add('hidden');
-          document.getElementById('v13-sync-cancel-badge')?.classList.add('hidden');
-          document.getElementById('home-user-profile')?.classList.remove('hidden');
-          if (V15.syncCancelRequested) {
-            showSnackbar('同期をキャンセルしました', { duration: 1600 });
-          } else if (ok) {
-            showSnackbar('クラウド同期が完了しました（すべてのノートが最新です）', { duration: 2200 });
-          }
+          await v15FullSync(true);
         }, true);
 
         document.getElementById('v14-dock-sync')?.addEventListener('click', () => {
@@ -5166,8 +5191,12 @@
                 } catch (_) {}
                 v15HideLoginScreen();
                 v15UpdateUserProfileUI(user);
-                v15FullSync(false).then(() => v15AttachRealtimeNotesListener(user.uid));
+                v15FullSync(false).then(() => {
+                  v15AttachRealtimeNotesListener(user.uid);
+                  if (typeof window.v16OnAuthChanged === 'function') window.v16OnAuthChanged(user);
+                });
               } else {
+                if (typeof window.v16OnSignOut === 'function') window.v16OnSignOut();
                 if (V15.unsubNotes) { try { V15.unsubNotes(); } catch (_) {} V15.unsubNotes = null; }
                 const choice = localStorage.getItem(V15_AUTH_CHOICE_KEY);
                 if (choice === 'google' && !navigator.onLine) {
@@ -5202,6 +5231,2282 @@
       }
     }
 
+    /* =========================================================================
+       [v16.0] フォルダカード・パンくず / 3段階トップバー同期 / LGスイッチ修正 /
+               クラスボックス＆共有ボックス(Firebase連携・同時共同編集・個別学習コピー・
+               リアルタイムプレゼンス) / 右ドック展開 / ダミー排除＆スナックバー抑止
+       ========================================================================= */
+    const V16 = {
+      classBoxes: new Map(),
+      sharedBoxes: new Map(),
+      syncedObjHashes: new Map(), // `${scopeKey}::${pageId}` -> Map<objId, hash>
+      appliedMetaHashes: new Map(),
+      activeBoxCtx: null,
+      activeNoteId: null,
+      applyingRemote: false,
+      syncingBoxes: false,
+      syncCancelled: false,
+      unsubMemberships: null,
+      unsubBoxNotes: [],
+      unsubEditorPages: null,
+      unsubEditorMeta: null,
+      unsubPresence: null,
+      unsubSubmissions: null,
+      presenceHeartbeat: 0,
+      latestPresenceMap: new Map(),
+      latestSubmissionMap: new Map(),
+      myPresenceStatus: '',
+      inspectingStudentUid: null,
+      inspectingStudentName: '',
+      inspectBackup: null,
+      pushTimer: 0,
+      createModalMode: 'folder',
+      codeDigits: '',
+      codeSubmitting: false,
+    };
+
+    function v16EscHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function v16CleanJson(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function v16GetUserDisplayName() {
+      if (V15.user?.displayName) return V15.user.displayName;
+      if (V15.user?.email) return V15.user.email.split('@')[0];
+      try {
+        const raw = localStorage.getItem(V15_CACHED_USER_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed?.displayName) return parsed.displayName;
+        }
+      } catch (_) {}
+      return 'ゲストユーザー';
+    }
+
+    async function v16CopyText(text) {
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (_) {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function v16RequireGoogleLogin(featureLabel) {
+      if (V15.user && V15.db && V15.fsMod) return true;
+      v14ShowLiquidGlassAlert(
+        'Google ログインが必要です',
+        `${featureLabel}を利用するには Google アカウントでログインしてください。`,
+        {
+          actionLabel: 'Google でログイン',
+          onAction: () => { if (typeof v15SignInWithGoogle === 'function') v15SignInWithGoogle(); },
+        }
+      );
+      return false;
+    }
+
+    function v16ResolveBoxContext(folderId) {
+      if (typeof getFolderPath !== 'function') return null;
+      const path = getFolderPath(folderId || AppState.selectedFolderId);
+      if (!path || path.length < 2) return null;
+      const rootId = path[0].id;
+      if (rootId === 'classbox') {
+        const boxNode = path[1];
+        const meta = V16.classBoxes.get(boxNode.id) || {};
+        return {
+          kind: 'class',
+          boxId: boxNode.id,
+          folderId: path[path.length - 1].id,
+          boxNode,
+          meta,
+          role: meta.role || boxNode.role || (meta.teacherUid && meta.teacherUid === V15.user?.uid ? 'teacher' : 'student'),
+          code: meta.code || boxNode.code || '',
+          ownerUid: meta.teacherUid || boxNode.teacherUid || '',
+          ownerName: meta.teacherName || boxNode.teacherName || '先生',
+        };
+      }
+      if (rootId === 'sharedbox') {
+        const boxNode = path[1];
+        const meta = V16.sharedBoxes.get(boxNode.id) || {};
+        return {
+          kind: 'shared',
+          boxId: boxNode.id,
+          folderId: path[path.length - 1].id,
+          boxNode,
+          meta,
+          role: meta.role || boxNode.role || 'member',
+          code: meta.code || boxNode.code || '',
+          ownerUid: meta.ownerUid || boxNode.ownerUid || '',
+          ownerName: meta.ownerName || boxNode.ownerName || '作成者',
+        };
+      }
+      return null;
+    }
+
+    function v16SerializeSubfolders(children) {
+      if (!Array.isArray(children)) return [];
+      return children.map((ch) => ({
+        id: ch.id,
+        name: ch.name || 'フォルダ',
+        updatedAt: ch.updatedAt || '',
+        updatedMs: ch.updatedMs || Date.now(),
+        children: v16SerializeSubfolders(ch.children || []),
+      }));
+    }
+
+    function v16HydrateSubfolders(list) {
+      if (!Array.isArray(list)) return [];
+      return list.map((ch) => ({
+        id: ch.id || generateId('fld'),
+        name: ch.name || 'フォルダ',
+        icon: 'folder',
+        type: 'subfolder',
+        disabled: false,
+        updatedAt: ch.updatedAt || '',
+        updatedMs: ch.updatedMs || 0,
+        children: v16HydrateSubfolders(ch.children || []),
+      }));
+    }
+
+    function v16FlattenFolderIds(node, set = new Set()) {
+      if (!node) return set;
+      set.add(node.id);
+      if (Array.isArray(node.children)) node.children.forEach((c) => v16FlattenFolderIds(c, set));
+      return set;
+    }
+
+    function v16IsNoteInClassBox(note) {
+      if (!note) return false;
+      if (note.boxKind === 'class') return true;
+      const ctx = v16ResolveBoxContext(note.folderId);
+      return ctx?.kind === 'class';
+    }
+
+    function v16IsNoteInSharedBox(note) {
+      if (!note) return false;
+      if (note.boxKind === 'shared') return true;
+      const ctx = v16ResolveBoxContext(note.folderId);
+      return ctx?.kind === 'shared';
+    }
+
+    function v16ResolveNoteCtx(note) {
+      if (!note) return null;
+      const folderCtx = v16ResolveBoxContext(note.folderId);
+      if (folderCtx) return folderCtx;
+      if (note.boxKind === 'class' && note.boxId) {
+        const meta = V16.classBoxes.get(note.boxId) || {};
+        return {
+          kind: 'class',
+          boxId: note.boxId,
+          folderId: note.folderId,
+          meta,
+          role: note.boxRole || meta.role || (meta.teacherUid === V15.user?.uid ? 'teacher' : 'student'),
+          ownerUid: meta.teacherUid || note.creatorUid || '',
+          ownerName: meta.teacherName || note.creatorName || '先生',
+        };
+      }
+      if (note.boxKind === 'shared' && note.boxId) {
+        const meta = V16.sharedBoxes.get(note.boxId) || {};
+        return {
+          kind: 'shared',
+          boxId: note.boxId,
+          folderId: note.folderId,
+          meta,
+          role: meta.role || 'member',
+          ownerUid: meta.ownerUid || note.creatorUid || '',
+          ownerName: meta.ownerName || note.creatorName || 'メンバー',
+        };
+      }
+      return null;
+    }
+
+    window.v16CanCreateInFolder = function (folderId, alertIfBlocked = false) {
+      if (!folderId || folderId === 'classbox' || folderId === 'sharedbox' || folderId === 'past_classbox' || folderId === 'calendar') {
+        return false;
+      }
+      const ctx = v16ResolveBoxContext(folderId);
+      if (ctx?.kind === 'class' && ctx.role !== 'teacher') {
+        if (alertIfBlocked) {
+          v14ShowLiquidGlassAlert(
+            '先生のみノートを作成・配布できます',
+            'クラスボックスに新しいノートを配布できるのはクラスの先生のみです。自分のノートはマイボックスに作成してください。'
+          );
+        }
+        return false;
+      }
+      return true;
+    };
+
+    window.v16PrepareNewNote = function (note, folderId) {
+      const ctx = v16ResolveBoxContext(folderId || note?.folderId);
+      if (!ctx) return;
+      note.boxKind = ctx.kind;
+      note.boxId = ctx.boxId;
+      note.boxRole = ctx.role;
+      note.shared = true;
+      note.isSharedLesson = true;
+      note.creatorUid = V15.user?.uid || '';
+      note.creatorName = v16GetUserDisplayName();
+      if (ctx.kind === 'class') {
+        note.sharedLessonTitle = `${ctx.meta.name || ctx.boxNode?.name || 'クラス'} 配布ノート`;
+      }
+    };
+
+    function v16BuildPageCleanData(page, order = 0) {
+      v4EnsureLayers(page);
+      return v16CleanJson({
+        id: page.id,
+        order,
+        width: page.width || 600,
+        height: page.height || 840,
+        background: page.background || '#FFFFFF',
+        paperPattern: page.paperPattern || 'blank',
+        gridSize: page.gridSize || 28,
+        gridColor: page.gridColor || '#E5E7EB',
+        orientation: page.orientation || 'portrait',
+        layers: page.layers,
+        strokes: Array.isArray(page.strokes) ? page.strokes : [],
+        texts: Array.isArray(page.texts) ? page.texts : [],
+        images: Array.isArray(page.images) ? page.images : [],
+        audios: Array.isArray(page.audios) ? page.audios : [],
+      });
+    }
+
+    function v16BuildSharedPageDeltaPatch(scopeKey, page, order) {
+      v4EnsureLayers(page);
+      const pageKey = `${scopeKey}::${page.id}`;
+      const prevHashes = V16.syncedObjHashes.get(pageKey) || new Map();
+      const nextHashes = new Map();
+      const patch = {
+        id: page.id,
+        order,
+        width: page.width || 600,
+        height: page.height || 840,
+        background: page.background || '#FFFFFF',
+        paperPattern: page.paperPattern || 'blank',
+        gridSize: page.gridSize || 28,
+        gridColor: page.gridColor || '#E5E7EB',
+        orientation: page.orientation || 'portrait',
+        layers: v16CleanJson(page.layers),
+        updatedMs: Date.now(),
+        updatedBy: V15.user?.uid || 'unknown',
+      };
+
+      let hasObjectDiff = false;
+      const metaSig = v15FastHash(JSON.stringify({
+        order, width: patch.width, height: patch.height,
+        background: patch.background, paperPattern: patch.paperPattern,
+        gridSize: patch.gridSize, gridColor: patch.gridColor,
+        orientation: patch.orientation, layers: patch.layers,
+      }));
+      if (V16.appliedMetaHashes.get(pageKey) !== metaSig) hasObjectDiff = true;
+
+      const specs = [
+        ['strokes', 'strokesMap'],
+        ['texts', 'textsMap'],
+        ['images', 'imagesMap'],
+        ['audios', 'audiosMap'],
+      ];
+      const aliveIds = new Set();
+
+      specs.forEach(([arrKey, mapKey]) => {
+        const list = Array.isArray(page[arrKey]) ? page[arrKey] : [];
+        const diffMap = {};
+        let mapChanged = false;
+        list.forEach((item) => {
+          if (!item || !item.id) return;
+          aliveIds.add(item.id);
+          const clean = v16CleanJson(item);
+          const h = v15FastHash(JSON.stringify(clean));
+          nextHashes.set(item.id, h);
+          if (prevHashes.get(item.id) !== h) {
+            diffMap[item.id] = clean;
+            mapChanged = true;
+            if (!patch.deletedIds) patch.deletedIds = {};
+            patch.deletedIds[item.id] = 0; // Restore tombstone if re-added via Undo
+          }
+        });
+        if (mapChanged) {
+          patch[mapKey] = diffMap;
+          hasObjectDiff = true;
+        }
+      });
+
+      prevHashes.forEach((_, oldId) => {
+        if (!aliveIds.has(oldId)) {
+          if (!patch.deletedIds) patch.deletedIds = {};
+          patch.deletedIds[oldId] = Date.now();
+          hasObjectDiff = true;
+        }
+      });
+
+      return { patch, nextHashes, metaSig, hasObjectDiff };
+    }
+
+    async function v16PushBoxNoteFull(ctx, note, subUid = null) {
+      if (!V15.user || !V15.db || !V15.fsMod || !ctx || !note) return;
+      const { doc, setDoc } = V15.fsMod;
+      const colRoot = ctx.kind === 'class' ? 'classes' : 'sharedBoxes';
+      const nowMs = note.updatedMs || Date.now();
+      const pages = Array.isArray(note.pages) && note.pages.length ? note.pages : [createEmptyPage()];
+
+      if (ctx.kind === 'class' && ctx.role !== 'teacher') {
+        const uid = subUid || V15.user.uid;
+        const subRef = doc(V15.db, 'classes', ctx.boxId, 'notes', note.id, 'submissions', uid);
+        await setDoc(subRef, {
+          studentUid: uid,
+          displayName: v16GetUserDisplayName(),
+          status: V16.myPresenceStatus || note.myStatus || '',
+          updatedMs: nowMs,
+          updatedAt: note.updatedAt || formatNowTimestamp(new Date(nowMs)).updatedAt,
+          pageOrder: pages.map((p) => p.id),
+        }, { merge: true });
+        for (let i = 0; i < pages.length; i += 1) {
+          const p = pages[i];
+          const pgData = v16BuildPageCleanData(p, i);
+          const pRef = doc(V15.db, 'classes', ctx.boxId, 'notes', note.id, 'submissions', uid, 'pages', p.id);
+          await setDoc(pRef, { ...pgData, updatedMs: nowMs });
+        }
+        return;
+      }
+
+      const noteRef = doc(V15.db, colRoot, ctx.boxId, 'notes', note.id);
+      await setDoc(noteRef, {
+        id: note.id,
+        folderId: note.folderId,
+        boxId: ctx.boxId,
+        boxKind: ctx.kind,
+        title: note.title || '無題のノート',
+        updatedAt: note.updatedAt || formatNowTimestamp(new Date(nowMs)).updatedAt,
+        dateKey: note.dateKey || formatNowTimestamp(new Date(nowMs)).dateKey,
+        updatedMs: nowMs,
+        creatorUid: note.creatorUid || V15.user.uid,
+        creatorName: note.creatorName || v16GetUserDisplayName(),
+        pageOrder: pages.map((p) => p.id),
+        deleted: false,
+      }, { merge: true });
+
+      for (let i = 0; i < pages.length; i += 1) {
+        const p = pages[i];
+        const pRef = doc(V15.db, colRoot, ctx.boxId, 'notes', note.id, 'pages', p.id);
+        if (ctx.kind === 'shared') {
+          const scopeKey = `shared/${ctx.boxId}/${note.id}`;
+          const { patch, nextHashes, metaSig, hasObjectDiff } = v16BuildSharedPageDeltaPatch(scopeKey, p, i);
+          if (hasObjectDiff) {
+            await setDoc(pRef, patch, { merge: true });
+            V16.syncedObjHashes.set(`${scopeKey}::${p.id}`, nextHashes);
+            V16.appliedMetaHashes.set(`${scopeKey}::${p.id}`, metaSig);
+          }
+        } else {
+          const pgData = v16BuildPageCleanData(p, i);
+          await setDoc(pRef, { ...pgData, updatedMs: nowMs });
+        }
+      }
+    }
+
+    window.v16PushNewBoxNote = function (note) {
+      if (!note || !V15.user) return;
+      const ctx = v16ResolveNoteCtx(note);
+      if (!ctx) return;
+      v16PushBoxNoteFull(ctx, note).catch((e) => console.warn('[v16] push new box note failed', e));
+    };
+
+    function v16ScheduleActiveBoxSave(note, delayMs = 420) {
+      if (!V15.user || !note || V16.inspectingStudentUid) return;
+      const ctx = v16ResolveNoteCtx(note);
+      if (!ctx) return;
+      clearTimeout(V16.pushTimer);
+      V16.pushTimer = setTimeout(() => {
+        V16.pushTimer = 0;
+        v16PushBoxNoteFull(ctx, note).catch((e) => console.warn('[v16] autosave box note failed', e));
+      }, delayMs);
+    }
+
+    function v16MergeSharedPageIntoLocal(note, pageId, rData, myUid) {
+      if (!note || !rData) return false;
+      const scopeKey = `shared/${note.boxId}/${note.id}`;
+      const pageKey = `${scopeKey}::${pageId}`;
+      const prevSynced = V16.syncedObjHashes.get(pageKey) || new Map();
+      const nextSynced = new Map();
+      const deletedIds = rData.deletedIds || {};
+      const isDeleted = (id) => typeof deletedIds[id] === 'number' && deletedIds[id] > 0;
+
+      let localPage = (note.pages || []).find((p) => p.id === pageId);
+      const isNewPage = !localPage;
+      if (!localPage) {
+        localPage = createEmptyPage({ id: pageId, orientation: rData.orientation || 'portrait' });
+        note.pages.push(localPage);
+      }
+
+      localPage.width = rData.width || localPage.width || 600;
+      localPage.height = rData.height || localPage.height || 840;
+      localPage.orientation = rData.orientation || localPage.orientation || 'portrait';
+      if (rData.background) localPage.background = rData.background;
+      if (rData.paperPattern) localPage.paperPattern = rData.paperPattern;
+      if (rData.gridSize) localPage.gridSize = rData.gridSize;
+      if (rData.gridColor) localPage.gridColor = rData.gridColor;
+      if (rData.layers) localPage.layers = v16CleanJson(rData.layers);
+      v4EnsureLayers(localPage);
+
+      const specs = [
+        ['strokes', 'strokesMap'],
+        ['texts', 'textsMap'],
+        ['images', 'imagesMap'],
+        ['audios', 'audiosMap'],
+      ];
+      specs.forEach(([arrKey, mapKey]) => {
+        const rMap = rData[mapKey] || {};
+        const localArr = Array.isArray(localPage[arrKey]) ? localPage[arrKey] : [];
+        const mergedMap = new Map();
+
+        Object.entries(rMap).forEach(([id, obj]) => {
+          if (!obj || isDeleted(id)) return;
+          const clean = v16CleanJson(obj);
+          nextSynced.set(id, v15FastHash(JSON.stringify(clean)));
+          mergedMap.set(id, clean);
+        });
+
+        // Keep freshly created local objects not yet flushed or deleted remotely
+        localArr.forEach((locObj) => {
+          if (!locObj || !locObj.id) return;
+          if (mergedMap.has(locObj.id)) return;
+          if (isDeleted(locObj.id)) return;
+          if (!prevSynced.has(locObj.id)) {
+            mergedMap.set(locObj.id, locObj);
+          }
+        });
+
+        localPage[arrKey] = Array.from(mergedMap.values());
+      });
+
+      // Fallback if page was written with legacy full arrays instead of maps
+      if (!rData.strokesMap && Array.isArray(rData.strokes)) {
+        localPage.strokes = rData.strokes.filter((x) => x && !isDeleted(x.id));
+      }
+      if (!rData.textsMap && Array.isArray(rData.texts)) {
+        localPage.texts = rData.texts.filter((x) => x && !isDeleted(x.id));
+      }
+      if (!rData.imagesMap && Array.isArray(rData.images)) {
+        localPage.images = rData.images.filter((x) => x && !isDeleted(x.id));
+      }
+      if (!rData.audiosMap && Array.isArray(rData.audios)) {
+        localPage.audios = rData.audios.filter((x) => x && !isDeleted(x.id));
+      }
+
+      V16.syncedObjHashes.set(pageKey, nextSynced);
+      V16.appliedMetaHashes.set(pageKey, v15FastHash(JSON.stringify({
+        order: rData.order ?? 0,
+        width: localPage.width, height: localPage.height,
+        background: localPage.background, paperPattern: localPage.paperPattern,
+        gridSize: localPage.gridSize, gridColor: localPage.gridColor,
+        orientation: localPage.orientation, layers: localPage.layers,
+      })));
+      return isNewPage || rData.updatedBy !== myUid;
+    }
+
+    function v16DetachEditorRealtime() {
+      if (V16.unsubEditorPages) { try { V16.unsubEditorPages(); } catch (_) {} V16.unsubEditorPages = null; }
+      if (V16.unsubEditorMeta) { try { V16.unsubEditorMeta(); } catch (_) {} V16.unsubEditorMeta = null; }
+      if (V16.unsubPresence) { try { V16.unsubPresence(); } catch (_) {} V16.unsubPresence = null; }
+      if (V16.unsubSubmissions) { try { V16.unsubSubmissions(); } catch (_) {} V16.unsubSubmissions = null; }
+      if (V16.presenceHeartbeat) { clearInterval(V16.presenceHeartbeat); V16.presenceHeartbeat = 0; }
+      V16.latestPresenceMap.clear();
+      V16.latestSubmissionMap.clear();
+    }
+
+    function v16SetDockExpanded(expanded) {
+      const dockEl = document.getElementById('v14-right-dock');
+      const badgeEl = document.getElementById('v14-editor-user-badge');
+      const toggleBtn = document.getElementById('v14-dock-toggle');
+      if (!dockEl) return;
+      dockEl.classList.remove('is-collapsed');
+      dockEl.classList.toggle('is-expanded', !!expanded);
+      badgeEl?.classList.remove('is-dock-collapsed');
+      badgeEl?.classList.toggle('is-dock-expanded', !!expanded);
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      if (typeof v14ToggleDockFlyout === 'function') v14ToggleDockFlyout(false);
+    }
+
+    function v16SyncStatusButtonsUI() {
+      const okPressed = V16.myPresenceStatus === 'ok' ? 'true' : 'false';
+      const helpPressed = V16.myPresenceStatus === 'help' ? 'true' : 'false';
+      ['v14-dock-ok', 'v16-dock-ok-exp'].forEach((id) => {
+        document.getElementById(id)?.setAttribute('aria-pressed', okPressed);
+      });
+      ['v14-dock-help', 'v16-dock-help-exp'].forEach((id) => {
+        document.getElementById(id)?.setAttribute('aria-pressed', helpPressed);
+      });
+      const pBtn = document.getElementById('v16-dock-personal-btn');
+      if (pBtn) pBtn.classList.toggle('is-active', !!V16.inspectingStudentUid);
+    }
+
+    async function v16WriteMyPresence(active = true) {
+      const ctx = V16.activeBoxCtx;
+      const noteId = V16.activeNoteId;
+      if (!V15.user || !V15.db || !V15.fsMod || !ctx || !noteId) return;
+      const colRoot = ctx.kind === 'class' ? 'classes' : 'sharedBoxes';
+      const uid = V15.user.uid;
+      const now = Date.now();
+      const { doc, setDoc } = V15.fsMod;
+      const payload = {
+        uid,
+        displayName: v16GetUserDisplayName(),
+        role: ctx.role || 'member',
+        status: V16.myPresenceStatus || '',
+        active: !!active,
+        lastSeenMs: now,
+      };
+      try {
+        await setDoc(doc(V15.db, colRoot, ctx.boxId, 'notes', noteId, 'presence', uid), payload, { merge: true });
+        if (ctx.kind === 'class' && ctx.role === 'student') {
+          await setDoc(doc(V15.db, 'classes', ctx.boxId, 'notes', noteId, 'submissions', uid), {
+            studentUid: uid,
+            displayName: payload.displayName,
+            status: V16.myPresenceStatus || '',
+          }, { merge: true });
+        }
+      } catch (e) {
+        console.warn('[v16] presence write failed', e);
+      }
+    }
+
+    function v16RenderDockParticipants() {
+      const listEl = document.getElementById('v16-dock-participants-list');
+      const countNumEl = document.getElementById('v14-dock-count-num');
+      const badgeEl = document.getElementById('v16-dock-online-badge');
+      const myUid = V15.user?.uid || '__local_guest__';
+      const myName = v16GetUserDisplayName();
+      const ctx = V16.activeBoxCtx;
+      const now = Date.now();
+
+      const members = Array.isArray(ctx?.meta?.members) && ctx.meta.members.length
+        ? ctx.meta.members
+        : [{ uid: myUid, displayName: myName, role: ctx?.role || 'member' }];
+
+      const rows = members.map((m) => {
+        const pres = V16.latestPresenceMap.get(m.uid);
+        const sub = V16.latestSubmissionMap.get(m.uid);
+        const isMe = m.uid === myUid;
+        const isOnline = isMe || (pres && pres.active && (now - (pres.lastSeenMs || 0) < 90000));
+        const status = isMe ? V16.myPresenceStatus : (pres?.status || sub?.status || '');
+        const role = m.role || (m.uid === ctx?.ownerUid ? (ctx?.kind === 'class' ? 'teacher' : 'owner') : 'student');
+        return {
+          uid: m.uid,
+          name: pres?.displayName || m.displayName || 'メンバー',
+          role,
+          isMe,
+          isOnline: !!isOnline,
+          status,
+        };
+      });
+
+      // Ensure active presence entries not yet cached in members array also appear
+      V16.latestPresenceMap.forEach((pres, uid) => {
+        if (!rows.some((r) => r.uid === uid)) {
+          const isOnline = pres.active && (now - (pres.lastSeenMs || 0) < 90000);
+          rows.push({
+            uid,
+            name: pres.displayName || '参加者',
+            role: pres.role || 'student',
+            isMe: uid === myUid,
+            isOnline: !!isOnline,
+            status: pres.status || '',
+          });
+        }
+      });
+
+      const onlineCount = Math.max(1, rows.filter((r) => r.isOnline).length);
+      if (countNumEl) countNumEl.textContent = String(onlineCount);
+      if (badgeEl) badgeEl.textContent = `[ ${onlineCount} 名 ]`;
+      if (!listEl) return;
+
+      const teachers = rows.filter((r) => r.role === 'teacher' || r.role === 'owner');
+      const peers = rows.filter((r) => r.role !== 'teacher' && r.role !== 'owner');
+      const sortRows = (a, b) => (a.isOnline === b.isOnline ? a.name.localeCompare(b.name, 'ja') : (a.isOnline ? -1 : 1));
+      teachers.sort(sortRows);
+      peers.sort(sortRows);
+
+      let html = '';
+      if (teachers.length) {
+        teachers.forEach((t) => {
+          const tStatusHtml = t.status === 'ok'
+            ? '<span class="v16-part-status is-ok">◎</span>'
+            : (t.status === 'help' ? '<span class="v16-part-status is-help">？</span>' : '');
+          html += `
+            <div class="v16-part-teacher-row flex items-center gap-1.5 px-2.5">
+              <span class="truncate flex-1 text-left">${ctx?.kind === 'shared' ? '作成者' : '先生'}：${v16EscHtml(t.name)}${t.isMe ? '（自分）' : ''}</span>
+              ${tStatusHtml}
+              <span class="w-2 h-2 rounded-full flex-shrink-0 ${t.isOnline ? 'bg-green-500' : 'bg-gray-300'}"></span>
+            </div>
+          `;
+        });
+      } else {
+        html += `<div class="v16-part-teacher-row">${ctx ? '先生' : '個人学習ノート'}</div>`;
+      }
+
+      const groupLabel = ctx?.kind === 'class' ? 'クラス参加者' : (ctx?.kind === 'shared' ? '共有メンバー' : '現在のユーザー');
+      html += `<div class="v16-part-group-bar">${groupLabel}</div>`;
+
+      const displayPeers = ctx ? (peers.length ? peers : []) : rows;
+      if (!displayPeers.length) {
+        html += `<div class="v16-part-row is-offline" style="cursor:default;"><span>参加中の生徒はまだいません</span></div>`;
+      } else {
+        const canInspect = ctx?.kind === 'class' && ctx.role === 'teacher';
+        displayPeers.forEach((p) => {
+          const dotColor = p.isOnline ? '#34C759' : '#D1D1D6';
+          const statusHtml = p.status === 'ok'
+            ? '<span class="v16-part-status is-ok">◎</span>'
+            : (p.status === 'help' ? '<span class="v16-part-status is-help">？</span>' : '');
+          const inspecting = V16.inspectingStudentUid === p.uid ? ' style="background:#E8F1FD;font-weight:700;"' : '';
+          html += `
+            <div class="v16-part-row ${p.isOnline ? '' : 'is-offline'}" data-v16-part-uid="${v16EscHtml(p.uid)}" data-v16-part-name="${v16EscHtml(p.name)}"${inspecting}>
+              <span class="material-symbols-rounded" style="font-size:17px;color:${p.isOnline ? '#5E5E66' : '#AEAEB4'};">person</span>
+              <span class="w-2 h-2 rounded-full flex-shrink-0" style="background:${dotColor};"></span>
+              <span class="truncate flex-1">${v16EscHtml(p.name)}${p.isMe ? '（自分）' : ''}</span>
+              ${statusHtml}
+              ${canInspect && !p.isMe ? '<span class="material-symbols-rounded" style="font-size:16px;color:#2480EA;">chevron_right</span>' : ''}
+            </div>
+          `;
+        });
+      }
+      listEl.innerHTML = html;
+
+      if (ctx?.kind === 'class' && ctx.role === 'teacher') {
+        listEl.querySelectorAll('[data-v16-part-uid]').forEach((rowEl) => {
+          rowEl.addEventListener('click', () => {
+            const uid = rowEl.dataset.v16PartUid;
+            const nm = rowEl.dataset.v16PartName || '生徒';
+            if (!uid || uid === myUid) {
+              v16ExitInspectMode();
+            } else {
+              v16InspectStudentNote(uid, nm);
+            }
+          });
+        });
+      }
+    }
+
+    async function v16InspectStudentNote(studentUid, studentName) {
+      const ctx = V16.activeBoxCtx;
+      const note = typeof getActiveEditorNote === 'function' ? getActiveEditorNote() : null;
+      if (!ctx || ctx.kind !== 'class' || ctx.role !== 'teacher' || !note || !V15.db || !V15.fsMod) return;
+      if (studentUid === V15.user?.uid) {
+        v16ExitInspectMode();
+        return;
+      }
+
+      if (!V16.inspectBackup) {
+        V16.inspectBackup = {
+          noteId: note.id,
+          pages: v16CleanJson(note.pages),
+          pageIdx: AppState.editorUi.currentPageIndex || 0,
+        };
+      }
+      showStep6WaitOverlay(`${studentName}さんのノートを読み込み中...`);
+      try {
+        const { collection, getDocs, doc, getDoc } = V15.fsMod;
+        const subRef = doc(V15.db, 'classes', ctx.boxId, 'notes', note.id, 'submissions', studentUid);
+        const subSnap = await getDoc(subRef);
+        const pSnap = await getDocs(collection(V15.db, 'classes', ctx.boxId, 'notes', note.id, 'submissions', studentUid, 'pages'));
+        let stuPages = [];
+        const pMap = new Map();
+        pSnap.forEach((pd) => pMap.set(pd.id, { ...pd.data(), id: pd.id }));
+        const order = subSnap.exists() && Array.isArray(subSnap.data().pageOrder) ? subSnap.data().pageOrder : [];
+        order.forEach((pid) => { if (pMap.has(pid)) { stuPages.push(pMap.get(pid)); pMap.delete(pid); } });
+        pMap.forEach((p) => stuPages.push(p));
+
+        if (!stuPages.length) {
+          // 生徒がまだ一度も開いていない場合は配布マスター構成の空状態を表示
+          stuPages = v16CleanJson(V16.inspectBackup.pages);
+        }
+        stuPages.forEach((p) => v4EnsureLayers(p));
+
+        V16.inspectingStudentUid = studentUid;
+        V16.inspectingStudentName = studentName;
+        V16.applyingRemote = true;
+        try {
+          note.pages = stuPages;
+          AppState.editorUi.currentPageIndex = 0;
+          if (typeof renderEditorAll === 'function') renderEditorAll();
+        } finally {
+          V16.applyingRemote = false;
+        }
+        const banner = document.getElementById('v16-inspect-banner');
+        const label = document.getElementById('v16-inspect-label');
+        if (label) label.textContent = `${studentName}さんの個別学習ページを閲覧中（読み取り専用）`;
+        banner?.classList.remove('hidden');
+        document.getElementById('v16-everyone-modal')?.classList.add('hidden');
+        v16SyncStatusButtonsUI();
+        v16RenderDockParticipants();
+      } catch (err) {
+        console.warn('[v16] inspect student failed', err);
+        v14ShowLiquidGlassAlert('読み込みに失敗しました', `${studentName}さんのノートデータを取得できませんでした。`);
+      } finally {
+        hideStep6WaitOverlay();
+      }
+    }
+
+    function v16ExitInspectMode(rerender = true) {
+      if (!V16.inspectingStudentUid && !V16.inspectBackup) return;
+      const bk = V16.inspectBackup;
+      V16.inspectingStudentUid = null;
+      V16.inspectingStudentName = '';
+      V16.inspectBackup = null;
+      document.getElementById('v16-inspect-banner')?.classList.add('hidden');
+      if (bk) {
+        const note = (AppState.notes || []).find((n) => n.id === bk.noteId);
+        if (note) {
+          V16.applyingRemote = true;
+          try {
+            note.pages = bk.pages;
+            AppState.editorUi.currentPageIndex = Math.min(bk.pageIdx || 0, Math.max(0, note.pages.length - 1));
+            if (rerender && AppState.currentView === 'editor' && typeof renderEditorAll === 'function') {
+              renderEditorAll();
+            }
+          } finally {
+            V16.applyingRemote = false;
+          }
+        }
+      }
+      v16SyncStatusButtonsUI();
+      v16RenderDockParticipants();
+    }
+
+    async function v16OpenEveryoneModal() {
+      const modal = document.getElementById('v16-everyone-modal');
+      const grid = document.getElementById('v16-ev-grid');
+      const sub = document.getElementById('v16-ev-sub');
+      const titleEl = document.getElementById('v16-ev-title');
+      if (!modal || !grid) return;
+
+      const ctx = V16.activeBoxCtx;
+      const note = typeof getActiveEditorNote === 'function' ? getActiveEditorNote() : null;
+      grid.innerHTML = '';
+
+      if (!ctx || ctx.kind !== 'class') {
+        if (titleEl) titleEl.textContent = ctx?.kind === 'shared' ? '共有メンバー一覧' : '参加者状況';
+        if (sub) sub.textContent = ctx?.kind === 'shared'
+          ? '同じノートをリアルタイムで同時共同編集中のメンバーです'
+          : '現在は個人ノートを開いています';
+        const myUid = V15.user?.uid || '__local_guest__';
+        const members = Array.isArray(ctx?.meta?.members) && ctx.meta.members.length
+          ? ctx.meta.members
+          : [{ uid: myUid, displayName: v16GetUserDisplayName(), role: 'member' }];
+        members.forEach((m) => {
+          const pres = V16.latestPresenceMap.get(m.uid);
+          const isOnline = m.uid === myUid || (pres?.active && (Date.now() - (pres.lastSeenMs || 0) < 90000));
+          const card = document.createElement('div');
+          card.className = 'v16-ev-card';
+          const cv = document.createElement('canvas');
+          cv.width = 220; cv.height = 292;
+          if (note?.pages?.[0] && typeof drawNoteThumbnail === 'function') drawNoteThumbnail(cv, note);
+          card.innerHTML = `<div class="v16-ev-name">${v16EscHtml(m.displayName || 'メンバー')}</div><div class="v16-ev-meta">${isOnline ? 'オンライン' : 'オフライン'}</div>`;
+          card.prepend(cv);
+          grid.appendChild(card);
+        });
+        modal.classList.remove('hidden');
+        return;
+      }
+
+      if (titleEl) titleEl.textContent = 'みんなの回答';
+      if (ctx.role !== 'teacher') {
+        if (sub) sub.textContent = 'クラス参加状況（「個別学習ページ」は先生のみ他の生徒分を確認できます）';
+        const members = Array.isArray(ctx.meta?.members) ? ctx.meta.members : [];
+        members.forEach((m) => {
+          const pres = V16.latestPresenceMap.get(m.uid);
+          const status = m.uid === V15.user?.uid ? V16.myPresenceStatus : (pres?.status || '');
+          const isOnline = m.uid === V15.user?.uid || (pres?.active && (Date.now() - (pres.lastSeenMs || 0) < 90000));
+          const badgeHtml = status === 'ok'
+            ? '<span class="v16-ev-badge is-ok">◎</span>'
+            : (status === 'help' ? '<span class="v16-ev-badge is-help">？</span>' : '');
+          const card = document.createElement('div');
+          card.className = 'v16-ev-card';
+          card.innerHTML = `${badgeHtml}<div class="w-12 h-12 rounded-full bg-gray-100 flex items-center justify-center"><span class="material-symbols-rounded" style="font-size:28px;color:#6E6E74;">person</span></div><div class="v16-ev-name">${v16EscHtml(m.displayName || 'メンバー')}</div><div class="v16-ev-meta">${m.role === 'teacher' ? '先生' : '生徒'} ・ ${isOnline ? '閲覧中' : 'オフライン'}</div>`;
+          grid.appendChild(card);
+        });
+        modal.classList.remove('hidden');
+        return;
+      }
+
+      if (sub) sub.textContent = '生徒カードをタップするとその生徒の個別学習ページを確認できます';
+      grid.innerHTML = '<div class="col-span-full flex items-center justify-center py-8 gap-2 text-sm text-gray-500"><div class="v9-ios-spinner"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><span>提出・進捗を取得しています…</span></div>';
+      modal.classList.remove('hidden');
+
+      try {
+        const { collection, getDocs } = V15.fsMod;
+        const students = (ctx.meta?.members || []).filter((m) => m.role !== 'teacher' && m.uid !== V15.user?.uid);
+        const subSnap = await getDocs(collection(V15.db, 'classes', ctx.boxId, 'notes', note.id, 'submissions'));
+        const subByUid = new Map();
+        subSnap.forEach((d) => subByUid.set(d.id, d.data()));
+        grid.innerHTML = '';
+
+        if (!students.length) {
+          grid.innerHTML = '<div class="col-span-full py-10 text-center text-sm text-gray-500">まだクラスに参加している生徒がいません。招待コード「' + v16EscHtml(ctx.code || '') + '」を生徒に共有してください。</div>';
+          return;
+        }
+
+        for (const st of students) {
+          const sData = subByUid.get(st.uid) || {};
+          const pres = V16.latestPresenceMap.get(st.uid);
+          const status = pres?.status || sData.status || '';
+          const badgeHtml = status === 'ok'
+            ? '<span class="v16-ev-badge is-ok">◎ できた</span>'
+            : (status === 'help' ? '<span class="v16-ev-badge is-help">？ 質問</span>' : '');
+          const card = document.createElement('div');
+          card.className = 'v16-ev-card';
+          const cv = document.createElement('canvas');
+          cv.width = 220; cv.height = 292;
+
+          let previewNote = note;
+          try {
+            const pSnap = await getDocs(collection(V15.db, 'classes', ctx.boxId, 'notes', note.id, 'submissions', st.uid, 'pages'));
+            if (!pSnap.empty) {
+              const stuPages = [];
+              pSnap.forEach((pd) => stuPages.push({ ...pd.data(), id: pd.id }));
+              stuPages.sort((a, b) => (a.order || 0) - (b.order || 0));
+              previewNote = { ...note, pages: stuPages };
+            }
+          } catch (_) {}
+          if (typeof drawNoteThumbnail === 'function') drawNoteThumbnail(cv, previewNote);
+
+          card.innerHTML = `
+            ${badgeHtml}
+            <div class="v16-ev-name">${v16EscHtml(sData.displayName || st.displayName || '生徒')}</div>
+            <div class="v16-ev-meta">${sData.updatedAt ? `更新: ${v16EscHtml(sData.updatedAt)}` : '未着手（配布原本）'}</div>
+          `;
+          card.prepend(cv);
+          card.addEventListener('click', () => v16InspectStudentNote(st.uid, st.displayName || sData.displayName || '生徒'));
+          grid.appendChild(card);
+        }
+      } catch (err) {
+        console.warn('[v16] load everyone modal failed', err);
+        grid.innerHTML = '<div class="col-span-full py-8 text-center text-sm text-red-600">生徒ノートの取得に失敗しました。</div>';
+      }
+    }
+
+    async function v16OnEditorOpen(note) {
+      v16DetachEditorRealtime();
+      v16ExitInspectMode(false);
+      V16.activeNoteId = note?.id || null;
+      V16.activeBoxCtx = v16ResolveNoteCtx(note);
+      V16.myPresenceStatus = note?.myStatus || '';
+
+      const badge = document.getElementById('v14-editor-user-badge');
+      if (badge) badge.textContent = v16GetUserDisplayName();
+      v16SyncStatusButtonsUI();
+      v16RenderDockParticipants();
+
+      const ctx = V16.activeBoxCtx;
+      if (!ctx || !V15.user || !V15.db || !V15.fsMod || !note) return;
+
+      const { collection, doc, getDoc, getDocs, setDoc, onSnapshot } = V15.fsMod;
+      const colRoot = ctx.kind === 'class' ? 'classes' : 'sharedBoxes';
+      const myUid = V15.user.uid;
+
+      // 1. プレゼンス登録＆リアルタイム購読
+      v16WriteMyPresence(true);
+      V16.presenceHeartbeat = setInterval(() => v16WriteMyPresence(true), 25000);
+      V16.unsubPresence = onSnapshot(collection(V15.db, colRoot, ctx.boxId, 'notes', note.id, 'presence'), (snap) => {
+        V16.latestPresenceMap.clear();
+        snap.forEach((d) => V16.latestPresenceMap.set(d.id, d.data()));
+        const myData = V16.latestPresenceMap.get(myUid);
+        if (myData && typeof myData.status === 'string') V16.myPresenceStatus = myData.status;
+        v16SyncStatusButtonsUI();
+        v16RenderDockParticipants();
+      });
+
+      // 2. クラスボックス：生徒の個別コピー初期化・読み込み ／ 教師の提出状況監視
+      if (ctx.kind === 'class') {
+        if (ctx.role === 'student') {
+          try {
+            const subRef = doc(V15.db, 'classes', ctx.boxId, 'notes', note.id, 'submissions', myUid);
+            const subSnap = await getDoc(subRef);
+            if (subSnap.exists()) {
+              const sData = subSnap.data();
+              if (sData.status) { V16.myPresenceStatus = sData.status; v16SyncStatusButtonsUI(); }
+              const pSnap = await getDocs(collection(V15.db, 'classes', ctx.boxId, 'notes', note.id, 'submissions', myUid, 'pages'));
+              if (!pSnap.empty) {
+                const pMap = new Map();
+                pSnap.forEach((d) => pMap.set(d.id, { ...d.data(), id: d.id }));
+                const stuPages = [];
+                (Array.isArray(sData.pageOrder) ? sData.pageOrder : []).forEach((pid) => {
+                  if (pMap.has(pid)) { stuPages.push(pMap.get(pid)); pMap.delete(pid); }
+                });
+                pMap.forEach((p) => stuPages.push(p));
+                stuPages.forEach((p) => v4EnsureLayers(p));
+                if ((sData.updatedMs || 0) >= (note.updatedMs || 0) || note.studentCopyUid !== myUid) {
+                  V16.applyingRemote = true;
+                  try {
+                    note.pages = stuPages;
+                    note.studentCopyUid = myUid;
+                    saveState();
+                    if (AppState.editorUi?.activeNoteId === note.id && !Step4State.isDrawing && typeof renderEditorAll === 'function') {
+                      renderEditorAll();
+                    }
+                  } finally {
+                    V16.applyingRemote = false;
+                  }
+                }
+              }
+            } else {
+              // まだ生徒自身のコピーがない場合は配布マスターを初期複製して保存
+              note.studentCopyUid = myUid;
+              await v16PushBoxNoteFull(ctx, note, myUid);
+            }
+          } catch (err) {
+            console.warn('[v16] load student submission failed', err);
+          }
+        } else if (ctx.role === 'teacher') {
+          V16.unsubSubmissions = onSnapshot(collection(V15.db, 'classes', ctx.boxId, 'notes', note.id, 'submissions'), (snap) => {
+            V16.latestSubmissionMap.clear();
+            snap.forEach((d) => V16.latestSubmissionMap.set(d.id, d.data()));
+            v16RenderDockParticipants();
+          });
+        }
+        return;
+      }
+
+      // 3. 共有ボックス：全参加メンバーで同じ1ノートをリアルタイム同時共同編集
+      if (ctx.kind === 'shared') {
+        const scopeKey = `shared/${ctx.boxId}/${note.id}`;
+        V16.unsubEditorMeta = onSnapshot(doc(V15.db, 'sharedBoxes', ctx.boxId, 'notes', note.id), (nSnap) => {
+          if (!nSnap.exists() || nSnap.metadata.hasPendingWrites) return;
+          const m = nSnap.data();
+          if (m.title && m.title !== note.title) {
+            V16.applyingRemote = true;
+            try {
+              note.title = m.title;
+              if (AppState.editorUi?.activeNoteId === note.id) {
+                const tEl = document.getElementById('editor-note-title');
+                if (tEl) tEl.textContent = m.title;
+                if (typeof renderEditorTabBar === 'function') renderEditorTabBar();
+              }
+            } finally {
+              V16.applyingRemote = false;
+            }
+          }
+        });
+
+        V16.unsubEditorPages = onSnapshot(collection(V15.db, 'sharedBoxes', ctx.boxId, 'notes', note.id, 'pages'), (snap) => {
+          if (snap.metadata.hasPendingWrites) return;
+          let changed = false;
+          snap.docChanges().forEach((ch) => {
+            if (ch.type === 'removed') return;
+            const d = ch.doc.data();
+            if (v16MergeSharedPageIntoLocal(note, ch.doc.id, d, myUid)) changed = true;
+          });
+          if (changed && AppState.editorUi?.activeNoteId === note.id) {
+            note.pages.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+            V16.applyingRemote = true;
+            try {
+              saveState();
+              if (!Step4State.isDrawing) {
+                if (typeof renderEditorCanvas === 'function') renderEditorCanvas();
+                if (typeof renderEditorObjectsLayer === 'function') renderEditorObjectsLayer();
+                if (typeof renderEditorThumbnailStrip === 'function') renderEditorThumbnailStrip();
+              }
+            } finally {
+              V16.applyingRemote = false;
+            }
+          }
+        });
+      }
+    }
+
+    function v16OnEditorClose() {
+      v16ExitInspectMode(false);
+      if (V16.pushTimer) {
+        clearTimeout(V16.pushTimer);
+        V16.pushTimer = 0;
+        const activeNote = typeof getActiveEditorNote === 'function' ? getActiveEditorNote() : null;
+        if (activeNote && V16.activeBoxCtx && V15.user) {
+          v16PushBoxNoteFull(V16.activeBoxCtx, activeNote).catch(() => {});
+        }
+      }
+      v16WriteMyPresence(false);
+      v16DetachEditorRealtime();
+      V16.activeNoteId = null;
+      V16.activeBoxCtx = null;
+      v16SetDockExpanded(false);
+    }
+
+    async function v16LoadSingleRemoteBox(kind, boxId, roleHint) {
+      if (!V15.db || !V15.fsMod || !V15.user) return null;
+      const { doc, getDoc, collection, getDocs } = V15.fsMod;
+      const colRoot = kind === 'class' ? 'classes' : 'sharedBoxes';
+      const snap = await getDoc(doc(V15.db, colRoot, boxId));
+      if (!snap.exists()) return null;
+      const bData = { ...snap.data(), id: boxId };
+      const role = kind === 'class'
+        ? (bData.teacherUid === V15.user.uid ? 'teacher' : (roleHint || 'student'))
+        : (bData.ownerUid === V15.user.uid ? 'owner' : (roleHint || 'member'));
+
+      const memSnap = await getDocs(collection(V15.db, colRoot, boxId, 'members'));
+      const members = [];
+      memSnap.forEach((m) => members.push(m.data()));
+
+      const meta = {
+        ...bData,
+        id: boxId,
+        kind,
+        role,
+        members,
+        subfolders: v16HydrateSubfolders(bData.subfolders || []),
+      };
+      if (kind === 'class') V16.classBoxes.set(boxId, meta);
+      else V16.sharedBoxes.set(boxId, meta);
+      return meta;
+    }
+
+    function v16RebuildBoxFolderTrees() {
+      const classRoot = findFolderById('classbox');
+      if (classRoot) {
+        const list = [];
+        V16.classBoxes.forEach((m) => {
+          list.push({
+            id: m.id,
+            name: m.name || 'クラス',
+            icon: 'inbox',
+            type: 'class',
+            boxKind: 'class',
+            role: m.role,
+            code: m.code,
+            teacherUid: m.teacherUid,
+            teacherName: m.teacherName,
+            updatedAt: m.updatedAt || '',
+            updatedMs: m.updatedMs || 0,
+            disabled: false,
+            children: v16HydrateSubfolders(m.subfolders || []),
+          });
+        });
+        list.sort((a, b) => (b.updatedMs || 0) - (a.updatedMs || 0));
+        classRoot.children = list;
+      }
+
+      const sharedRoot = findFolderById('sharedbox');
+      if (sharedRoot) {
+        const list = [];
+        V16.sharedBoxes.forEach((m) => {
+          list.push({
+            id: m.id,
+            name: m.name || '共有フォルダ',
+            icon: 'folder_shared',
+            type: 'shared',
+            boxKind: 'shared',
+            role: m.role,
+            code: m.code,
+            ownerUid: m.ownerUid,
+            ownerName: m.ownerName,
+            updatedAt: m.updatedAt || '',
+            updatedMs: m.updatedMs || 0,
+            disabled: false,
+            children: v16HydrateSubfolders(m.subfolders || []),
+          });
+        });
+        list.sort((a, b) => (b.updatedMs || 0) - (a.updatedMs || 0));
+        sharedRoot.children = list;
+      }
+    }
+
+    async function v16PullBoxNotes(meta) {
+      if (!V15.db || !V15.fsMod || !V15.user || !meta) return false;
+      const { collection, getDocs, doc, getDoc } = V15.fsMod;
+      const colRoot = meta.kind === 'class' ? 'classes' : 'sharedBoxes';
+      const myUid = V15.user.uid;
+      const notesSnap = await getDocs(collection(V15.db, colRoot, meta.id, 'notes'));
+      let changed = false;
+
+      for (const nDoc of notesSnap.docs) {
+        if (V16.syncCancelled || V15.syncCancelRequested) break;
+        const rMeta = { ...nDoc.data(), id: nDoc.id };
+        const idx = AppState.notes.findIndex((n) => n.id === rMeta.id);
+        const localNote = idx >= 0 ? AppState.notes[idx] : null;
+        if (rMeta.deleted) {
+          if (localNote) {
+            AppState.notes.splice(idx, 1);
+            AppState.editorUi.openTabIds = (AppState.editorUi.openTabIds || []).filter((x) => x !== rMeta.id);
+            changed = true;
+          }
+          continue;
+        }
+
+        // 学生が開いているクラスノートは個別コピーを優先して維持する
+        if (meta.kind === 'class' && meta.role === 'student') {
+          let useStudentPages = null;
+          let stuUpdatedMs = 0;
+          try {
+            const subSnap = await getDoc(doc(V15.db, 'classes', meta.id, 'notes', rMeta.id, 'submissions', myUid));
+            if (subSnap.exists()) {
+              const sData = subSnap.data();
+              stuUpdatedMs = sData.updatedMs || 0;
+              if (!localNote || stuUpdatedMs > (localNote.updatedMs || 0)) {
+                const spSnap = await getDocs(collection(V15.db, 'classes', meta.id, 'notes', rMeta.id, 'submissions', myUid, 'pages'));
+                if (!spSnap.empty) {
+                  const pMap = new Map();
+                  spSnap.forEach((pd) => pMap.set(pd.id, { ...pd.data(), id: pd.id }));
+                  const ordered = [];
+                  (Array.isArray(sData.pageOrder) ? sData.pageOrder : []).forEach((pid) => {
+                    if (pMap.has(pid)) { ordered.push(pMap.get(pid)); pMap.delete(pid); }
+                  });
+                  pMap.forEach((p) => ordered.push(p));
+                  useStudentPages = ordered;
+                }
+              }
+            }
+          } catch (_) {}
+
+          if (localNote && localNote.studentCopyUid === myUid && (!useStudentPages || (localNote.updatedMs || 0) >= stuUpdatedMs)) {
+            localNote.title = rMeta.title || localNote.title;
+            localNote.folderId = rMeta.folderId || localNote.folderId;
+            localNote.creatorName = rMeta.creatorName || meta.teacherName || '先生';
+            continue;
+          }
+
+          let pages = useStudentPages;
+          if (!pages) {
+            const mpSnap = await getDocs(collection(V15.db, 'classes', meta.id, 'notes', rMeta.id, 'pages'));
+            const pMap = new Map();
+            mpSnap.forEach((pd) => pMap.set(pd.id, { ...pd.data(), id: pd.id }));
+            pages = [];
+            (Array.isArray(rMeta.pageOrder) ? rMeta.pageOrder : []).forEach((pid) => {
+              if (pMap.has(pid)) { pages.push(pMap.get(pid)); pMap.delete(pid); }
+            });
+            pMap.forEach((p) => pages.push(p));
+          }
+          if (!pages.length) pages = [createEmptyPage()];
+          pages.forEach((p) => v4EnsureLayers(p));
+
+          const built = {
+            id: rMeta.id,
+            folderId: rMeta.folderId || meta.id,
+            boxId: meta.id,
+            boxKind: 'class',
+            boxRole: 'student',
+            creatorUid: rMeta.creatorUid || meta.teacherUid || '',
+            creatorName: rMeta.creatorName || meta.teacherName || '先生',
+            title: rMeta.title || '配布ノート',
+            updatedAt: rMeta.updatedAt || formatNowTimestamp(new Date()).updatedAt,
+            dateKey: rMeta.dateKey || formatNowTimestamp(new Date()).dateKey,
+            updatedMs: stuUpdatedMs || rMeta.updatedMs || Date.now(),
+            shared: true,
+            isSharedLesson: true,
+            sharedLessonTitle: `${meta.name || 'クラス'} 配布ノート`,
+            cloudSynced: true,
+            studentCopyUid: useStudentPages ? myUid : undefined,
+            pages,
+          };
+          if (idx >= 0) AppState.notes[idx] = built;
+          else AppState.notes.unshift(built);
+          changed = true;
+          continue;
+        }
+
+        // 教師 or 共有ボックス
+        if (!localNote || (rMeta.updatedMs || 0) > (localNote.updatedMs || 0) || meta.kind === 'shared') {
+          const mpSnap = await getDocs(collection(V15.db, colRoot, meta.id, 'notes', rMeta.id, 'pages'));
+          if (meta.kind === 'shared') {
+            const baseNote = localNote || {
+              id: rMeta.id,
+              folderId: rMeta.folderId || meta.id,
+              boxId: meta.id,
+              boxKind: 'shared',
+              boxRole: meta.role,
+              creatorUid: rMeta.creatorUid || '',
+              creatorName: rMeta.creatorName || meta.ownerName || 'メンバー',
+              title: rMeta.title || '共有ノート',
+              updatedAt: rMeta.updatedAt || formatNowTimestamp(new Date()).updatedAt,
+              dateKey: rMeta.dateKey || formatNowTimestamp(new Date()).dateKey,
+              updatedMs: rMeta.updatedMs || Date.now(),
+              shared: true,
+              isSharedLesson: true,
+              cloudSynced: true,
+              pages: [],
+            };
+            mpSnap.forEach((pd) => v16MergeSharedPageIntoLocal(baseNote, pd.id, pd.data(), myUid));
+            baseNote.pages.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+            if (!baseNote.pages.length) baseNote.pages = [createEmptyPage()];
+            baseNote.title = rMeta.title || baseNote.title;
+            baseNote.folderId = rMeta.folderId || baseNote.folderId;
+            if (idx < 0) AppState.notes.unshift(baseNote);
+            changed = true;
+          } else {
+            const pMap = new Map();
+            mpSnap.forEach((pd) => pMap.set(pd.id, { ...pd.data(), id: pd.id }));
+            const pages = [];
+            (Array.isArray(rMeta.pageOrder) ? rMeta.pageOrder : []).forEach((pid) => {
+              if (pMap.has(pid)) { pages.push(pMap.get(pid)); pMap.delete(pid); }
+            });
+            pMap.forEach((p) => pages.push(p));
+            if (!pages.length) pages = [createEmptyPage()];
+            pages.forEach((p) => v4EnsureLayers(p));
+            const built = {
+              id: rMeta.id,
+              folderId: rMeta.folderId || meta.id,
+              boxId: meta.id,
+              boxKind: 'class',
+              boxRole: 'teacher',
+              creatorUid: rMeta.creatorUid || myUid,
+              creatorName: rMeta.creatorName || meta.teacherName || '先生',
+              title: rMeta.title || '配布ノート',
+              updatedAt: rMeta.updatedAt || formatNowTimestamp(new Date()).updatedAt,
+              dateKey: rMeta.dateKey || formatNowTimestamp(new Date()).dateKey,
+              updatedMs: rMeta.updatedMs || Date.now(),
+              shared: true,
+              isSharedLesson: true,
+              cloudSynced: true,
+              pages,
+            };
+            if (idx >= 0) AppState.notes[idx] = built;
+            else AppState.notes.unshift(built);
+            changed = true;
+          }
+        }
+      }
+      return changed;
+    }
+
+    function v16DetachBoxListeners() {
+      V16.unsubBoxNotes.forEach((fn) => { try { fn(); } catch (_) {} });
+      V16.unsubBoxNotes = [];
+    }
+
+    function v16AttachRealtimeBoxes() {
+      v16DetachBoxListeners();
+      if (!V15.user || !V15.db || !V15.fsMod) return;
+      const { collection, doc, onSnapshot } = V15.fsMod;
+
+      const subscribeBox = (meta) => {
+        const colRoot = meta.kind === 'class' ? 'classes' : 'sharedBoxes';
+        let firstMeta = true;
+        const uMeta = onSnapshot(doc(V15.db, colRoot, meta.id), (dSnap) => {
+          if (firstMeta) { firstMeta = false; return; }
+          if (!dSnap.exists() || dSnap.metadata.hasPendingWrites) return;
+          const d = dSnap.data();
+          meta.subfolders = v16HydrateSubfolders(d.subfolders || []);
+          if (d.name) meta.name = d.name;
+          V16.applyingRemote = true;
+          try {
+            v16RebuildBoxFolderTrees();
+            saveState();
+            if (AppState.currentView === 'home' && typeof renderHomeView === 'function') renderHomeView();
+          } finally {
+            V16.applyingRemote = false;
+          }
+        });
+
+        let firstNotes = true;
+        const uNotes = onSnapshot(collection(V15.db, colRoot, meta.id, 'notes'), async (snap) => {
+          if (firstNotes) { firstNotes = false; return; }
+          if (snap.metadata.hasPendingWrites || V16.syncingBoxes) return;
+          if (await v16PullBoxNotes(meta)) {
+            V16.applyingRemote = true;
+            try {
+              saveState();
+              if (AppState.currentView === 'home' && typeof renderHomeView === 'function') renderHomeView();
+            } finally {
+              V16.applyingRemote = false;
+            }
+          }
+        });
+        V16.unsubBoxNotes.push(uMeta, uNotes);
+      };
+
+      V16.classBoxes.forEach(subscribeBox);
+      V16.sharedBoxes.forEach(subscribeBox);
+    }
+
+    window.v16SyncAllBoxes = async function (manual = false) {
+      if (!V15.user || !V15.db || !V15.fsMod) return false;
+      if (V16.syncingBoxes) return false;
+      V16.syncingBoxes = true;
+      V16.syncCancelled = false;
+      try {
+        const { collection, getDocs } = V15.fsMod;
+        const mSnap = await getDocs(collection(V15.db, 'users', V15.user.uid, 'memberships'));
+        V16.classBoxes.clear();
+        V16.sharedBoxes.clear();
+
+        const loaded = [];
+        for (const mDoc of mSnap.docs) {
+          if (V16.syncCancelled || V15.syncCancelRequested) break;
+          const m = mDoc.data();
+          const boxMeta = await v16LoadSingleRemoteBox(m.kind || 'class', m.boxId || mDoc.id, m.role);
+          if (boxMeta) loaded.push(boxMeta);
+        }
+
+        V16.applyingRemote = true;
+        try {
+          v16RebuildBoxFolderTrees();
+          for (const meta of loaded) {
+            if (V16.syncCancelled || V15.syncCancelRequested) break;
+            await v16PullBoxNotes(meta);
+          }
+          saveState();
+        } finally {
+          V16.applyingRemote = false;
+        }
+
+        v16AttachRealtimeBoxes();
+        if (AppState.currentView === 'home' && typeof renderHomeView === 'function') renderHomeView();
+        else if (V16.activeBoxCtx && typeof v16RenderDockParticipants === 'function') v16RenderDockParticipants();
+        return true;
+      } catch (err) {
+        console.warn('[v16] syncAllBoxes failed', err);
+        return false;
+      } finally {
+        V16.syncingBoxes = false;
+      }
+    };
+
+    window.v16OnAuthChanged = function (user) {
+      if (!user) return;
+      if (V16.unsubMemberships) { try { V16.unsubMemberships(); } catch (_) {} V16.unsubMemberships = null; }
+      if (V15.db && V15.fsMod) {
+        const { collection, onSnapshot } = V15.fsMod;
+        let first = true;
+        V16.unsubMemberships = onSnapshot(collection(V15.db, 'users', user.uid, 'memberships'), () => {
+          if (first) { first = false; return; }
+          if (!V16.syncingBoxes) window.v16SyncAllBoxes(false);
+        });
+      }
+      if (AppState.currentView === 'editor') {
+        const badge = document.getElementById('v14-editor-user-badge');
+        if (badge) badge.textContent = v16GetUserDisplayName();
+      }
+    };
+
+    window.v16OnSignOut = function () {
+      if (V16.unsubMemberships) { try { V16.unsubMemberships(); } catch (_) {} V16.unsubMemberships = null; }
+      v16DetachBoxListeners();
+      v16OnEditorClose();
+      V16.classBoxes.clear();
+      V16.sharedBoxes.clear();
+      V16.syncedObjHashes.clear();
+      V16.appliedMetaHashes.clear();
+    };
+
+    // 3段階スライドアニメーション付きクラウド同期（雲アイコンは絶対回転させない）
+    let _v16SyncPromise = null;
+    window.v16RunTopbarSync = async function () {
+      if (_v16SyncPromise) {
+        V15.syncCancelRequested = true;
+        V16.syncCancelled = true;
+        document.getElementById('v13-sync-cancel-badge')?.classList.add('hidden');
+        return;
+      }
+      const statusEl = document.getElementById('v13-sync-status');
+      const labelEl = document.getElementById('v13-sync-label');
+      const cancelBadge = document.getElementById('v13-sync-cancel-badge');
+      const iconEl = document.getElementById('icon-cloud-sync');
+      iconEl?.classList.remove('is-spinning');
+
+      const path = typeof getFolderPath === 'function' ? getFolderPath(AppState.selectedFolderId) : null;
+      const boxName = path?.[0]?.name || 'マイボックス';
+      V15.syncCancelRequested = false;
+      V16.syncCancelled = false;
+
+      const swapLabel = (txt) => {
+        if (!labelEl) return;
+        labelEl.classList.add('is-swap');
+        setTimeout(() => {
+          labelEl.textContent = txt;
+          labelEl.classList.remove('is-swap');
+        }, 120);
+      };
+
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      _v16SyncPromise = (async () => {
+        if (labelEl) labelEl.textContent = 'ユーザーの情報を確認しています…';
+        cancelBadge?.classList.remove('hidden');
+        if (statusEl) {
+          statusEl.classList.remove('hidden', 'is-leaving');
+          void statusEl.offsetWidth;
+          statusEl.classList.add('is-visible');
+        }
+
+        const realWork = (async () => {
+          if (V15.user && typeof v15FullSync === 'function') {
+            await v15FullSync(true);
+          } else {
+            saveState();
+          }
+        })();
+
+        await sleep(420);
+        if (!V16.syncCancelled && !V15.syncCancelRequested) {
+          swapLabel('サーバーに接続しています…');
+          await sleep(420);
+        }
+        if (!V16.syncCancelled && !V15.syncCancelRequested) {
+          swapLabel(`${boxName} を同期中です`);
+          await Promise.all([sleep(520), realWork]);
+        } else {
+          await realWork.catch(() => {});
+        }
+      })();
+
+      try {
+        await _v16SyncPromise;
+      } finally {
+        _v16SyncPromise = null;
+        cancelBadge?.classList.add('hidden');
+        if (statusEl) {
+          statusEl.classList.remove('is-visible');
+          statusEl.classList.add('is-leaving');
+          setTimeout(() => {
+            if (!_v16SyncPromise) {
+              statusEl.classList.add('hidden');
+              statusEl.classList.remove('is-leaving');
+            }
+          }, 270);
+        }
+        if (AppState.currentView === 'home' && typeof renderHomeView === 'function') renderHomeView();
+      }
+    };
+
+    // ボックス詳細＆招待コードモーダル
+    async function v16OpenBoxInfoModal() {
+      const ctx = v16ResolveBoxContext(AppState.selectedFolderId);
+      const modal = document.getElementById('v16-box-info-modal');
+      const titleEl = document.getElementById('v16-binfo-title');
+      const bodyEl = document.getElementById('v16-binfo-body');
+      if (!ctx || !modal || !bodyEl) return;
+
+      if (titleEl) titleEl.textContent = `${ctx.boxNode?.name || ctx.meta?.name || 'ボックス'} の参加者`;
+      bodyEl.innerHTML = '<div class="flex items-center justify-center py-6 gap-2 text-xs text-gray-500"><div class="v9-ios-spinner"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><span>情報を読み込み中…</span></div>';
+      modal.classList.remove('hidden');
+
+      let members = Array.isArray(ctx.meta?.members) ? [...ctx.meta.members] : [];
+      if (V15.user && V15.db && V15.fsMod) {
+        try {
+          const { collection, getDocs } = V15.fsMod;
+          const colRoot = ctx.kind === 'class' ? 'classes' : 'sharedBoxes';
+          const mSnap = await getDocs(collection(V15.db, colRoot, ctx.boxId, 'members'));
+          members = [];
+          mSnap.forEach((d) => members.push(d.data()));
+          if (ctx.meta) ctx.meta.members = members;
+        } catch (_) {}
+      }
+
+      const roleText = ctx.kind === 'class'
+        ? (ctx.role === 'teacher' ? '先生（配布・全生徒閲覧可）' : '生徒（個別学習コピー）')
+        : (ctx.role === 'owner' ? '作成者（リアルタイム共同編集）' : 'メンバー（リアルタイム共同編集）');
+
+      bodyEl.innerHTML = `
+        <div class="space-y-4">
+          <div class="p-3 rounded-lg border text-center" style="border-color: var(--md-outline-variant); background: var(--md-surface-container-low);">
+            <div class="text-xs font-medium mb-1.5" style="color: var(--md-on-surface-variant);">6桁 招待コード</div>
+            <div class="v16-issued-code" style="font-size:24px;padding:6px 18px;">${v16EscHtml(ctx.code || '------')}</div>
+            <div class="mt-2.5 flex items-center justify-center gap-2">
+              <button type="button" id="v16-binfo-copy" class="v14-lg-rect-btn" style="height:34px;min-width:120px;width:auto;font-size:12.5px;">コードをコピー</button>
+            </div>
+          </div>
+          <div class="text-xs px-1" style="color: var(--md-on-surface-variant);">あなたの役割：<strong>${v16EscHtml(roleText)}</strong></div>
+          <div>
+            <div class="text-xs font-bold mb-1.5 px-1">参加メンバー（${members.length}名）</div>
+            <div class="step6-opt-group">
+              ${members.map((m) => `
+                <div class="step6-opt-row" style="min-height:40px;padding:6px 12px;">
+                  <div class="flex items-center gap-2">
+                    <span class="material-symbols-rounded" style="font-size:18px;color:#5E5E66;">person</span>
+                    <span class="text-sm font-medium">${v16EscHtml(m.displayName || 'メンバー')}${m.uid === V15.user?.uid ? '（自分）' : ''}</span>
+                  </div>
+                  <span class="text-xs px-2 py-0.5 rounded-full" style="background:var(--md-surface-container-high);color:var(--md-on-surface-variant);">${m.role === 'teacher' ? '先生' : (m.role === 'owner' ? '作成者' : '参加者')}</span>
+                </div>
+              `).join('') || '<div class="p-3 text-xs text-gray-500">参加メンバー情報なし</div>'}
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById('v16-binfo-copy')?.addEventListener('click', async () => {
+        if (!ctx.code) return;
+        const ok = await v16CopyText(ctx.code);
+        const btn = document.getElementById('v16-binfo-copy');
+        if (ok && btn) {
+          btn.textContent = 'コピーしました';
+          setTimeout(() => { if (btn) btn.textContent = 'コードをコピー'; }, 1400);
+        }
+      });
+    }
+
+    // フォルダ／クラス／共有ボックス作成モーダル
+    window.v16OpenCreateBoxModal = function (mode = 'folder') {
+      let effMode = mode;
+      const selId = AppState.selectedFolderId;
+      if (effMode === 'folder') {
+        if (selId === 'classbox') effMode = 'class';
+        else if (selId === 'sharedbox') effMode = 'shared';
+      }
+      if (effMode === 'class' && !v16RequireGoogleLogin('クラスの作成')) return;
+      if (effMode === 'shared' && !v16RequireGoogleLogin('共有フォルダの作成')) return;
+
+      const ctx = effMode === 'folder' ? v16ResolveBoxContext(selId) : null;
+      if (ctx?.kind === 'class' && ctx.role !== 'teacher') {
+        v14ShowLiquidGlassAlert('先生のみ作成可能', 'クラス内のフォルダ作成は先生のみ行えます。');
+        return;
+      }
+      if (ctx && !v16RequireGoogleLogin('クラス・共有フォルダの操作')) return;
+
+      V16.createModalMode = effMode;
+      const modal = document.getElementById('v16-create-box-modal');
+      const title = document.getElementById('v16-cbox-title');
+      const submit = document.getElementById('v16-cbox-submit');
+      const label = document.getElementById('v16-cbox-label');
+      const input = document.getElementById('v16-cbox-input');
+      const desc = document.getElementById('v16-cbox-desc');
+      const formView = document.getElementById('v16-cbox-form-view');
+      const resView = document.getElementById('v16-cbox-result-view');
+      if (!modal || !input) return;
+
+      formView?.classList.remove('hidden');
+      resView?.classList.add('hidden');
+      submit?.classList.remove('hidden');
+      if (submit) submit.disabled = false;
+
+      if (effMode === 'class') {
+        if (title) title.textContent = 'クラスを作成';
+        if (submit) submit.textContent = '作成';
+        if (label) label.textContent = '作成するクラス名';
+        input.value = '';
+        input.placeholder = '例：2年4組 数学';
+        if (desc) desc.textContent = '重複しない6桁の招待コードを発行します。生徒が参加すると、配布したノートに各自が個別ページとして書き込めます。';
+      } else if (effMode === 'shared') {
+        if (title) title.textContent = '共有フォルダを作成';
+        if (submit) submit.textContent = '作成';
+        if (label) label.textContent = '作成する共有フォルダ名';
+        input.value = '';
+        input.placeholder = '例：班別課題ボード';
+        if (desc) desc.textContent = '6桁の招待コードで参加したメンバー全員が、同じ1つのノートをリアルタイムで同時共同編集できます。';
+      } else if (effMode === 'link') {
+        if (title) title.textContent = 'ノート／コードを開く';
+        if (submit) submit.textContent = '開く';
+        if (label) label.textContent = 'ノート名 または 6桁の招待コード';
+        input.value = '';
+        input.placeholder = '例：6桁コード または ノート名';
+        if (desc) desc.textContent = '6桁の数字を入力するとクラス・共有ボックスに参加します。ノート名やIDを入力すると該当ノートを開きます。';
+      } else {
+        if (title) title.textContent = 'フォルダを作成';
+        if (submit) submit.textContent = '作成';
+        if (label) label.textContent = '新しいフォルダ名';
+        input.value = '';
+        input.placeholder = '例：第1学期 プリント';
+        const curName = findFolderById(selId)?.name || 'マイボックス';
+        if (desc) desc.textContent = `「${curName}」の中にサブフォルダを作成し、サイドバーと一覧の先頭に表示します。`;
+      }
+
+      modal.classList.remove('hidden');
+      setTimeout(() => input.focus(), 40);
+    };
+
+    async function v16IssueUniqueCode() {
+      const { doc, getDoc } = V15.fsMod;
+      for (let i = 0; i < 10; i += 1) {
+        const code = String(Math.floor(100000 + Math.random() * 900000));
+        const snap = await getDoc(doc(V15.db, 'inviteCodes', code));
+        if (!snap.exists()) return code;
+      }
+      throw new Error('招待コードの発行に失敗しました');
+    }
+
+    async function v16SubmitCreateBoxModal() {
+      const input = document.getElementById('v16-cbox-input');
+      const submitBtn = document.getElementById('v16-cbox-submit');
+      const raw = (input?.value || '').trim();
+      const mode = V16.createModalMode;
+      if (!raw) {
+        v14ShowLiquidGlassAlert('入力を確認してください', '名前またはコードを入力してください。');
+        return;
+      }
+
+      if (mode === 'link') {
+        document.getElementById('v16-create-box-modal')?.classList.add('hidden');
+        const digits = raw.replace(/\D/g, '');
+        if (/^\d{6}$/.test(digits) && raw === digits) {
+          v16JoinByInviteCode(digits);
+          return;
+        }
+        const q = raw.toLowerCase();
+        const found = (AppState.notes || []).find((n) => n.id === raw || (n.title || '').toLowerCase() === q || (n.title || '').toLowerCase().includes(q));
+        if (found) openNoteEditor(found.id);
+        else v14ShowLiquidGlassAlert('見つかりませんでした', `「${raw}」に一致するノートまたは招待コードが見つかりませんでした。`);
+        return;
+      }
+
+      const nowInfo = formatNowTimestamp(new Date());
+      const nowMs = Date.now();
+
+      if (mode === 'folder') {
+        let parent = findFolderById(AppState.selectedFolderId);
+        if (!parent || parent.id === 'calendar' || parent.id === 'past_classbox' || parent.disabled) {
+          parent = findFolderById('mybox');
+        }
+        if (!parent) return;
+        const ctx = v16ResolveBoxContext(parent.id);
+        const isBoxSub = !!ctx;
+        const newFld = {
+          id: generateId(isBoxSub ? 'bfld' : 'fld'),
+          name: raw,
+          icon: 'folder',
+          type: 'subfolder',
+          disabled: false,
+          updatedAt: nowInfo.updatedAt,
+          updatedMs: nowMs,
+          children: [],
+        };
+        parent.children = parent.children || [];
+        parent.children.push(newFld);
+        if (!AppState.expandedFolderIds.includes(parent.id)) AppState.expandedFolderIds.push(parent.id);
+
+        if (ctx && V15.user && V15.db && V15.fsMod) {
+          if (submitBtn) submitBtn.disabled = true;
+          try {
+            const { doc, setDoc } = V15.fsMod;
+            const colRoot = ctx.kind === 'class' ? 'classes' : 'sharedBoxes';
+            const cleanSubs = v16SerializeSubfolders(ctx.boxNode?.children || []);
+            if (ctx.meta) ctx.meta.subfolders = v16HydrateSubfolders(cleanSubs);
+            await setDoc(doc(V15.db, colRoot, ctx.boxId), { subfolders: cleanSubs, updatedMs: nowMs }, { merge: true });
+          } catch (err) {
+            console.warn('[v16] save box subfolder failed', err);
+            v14ShowLiquidGlassAlert('フォルダをクラウドに保存できませんでした', err?.message || '権限または通信環境を確認してください。');
+          } finally {
+            if (submitBtn) submitBtn.disabled = false;
+          }
+        }
+        saveState();
+        renderHomeView();
+        document.getElementById('v16-create-box-modal')?.classList.add('hidden');
+        return;
+      }
+
+      if (!v16RequireGoogleLogin(mode === 'class' ? 'クラスの作成' : '共有フォルダの作成')) return;
+      if (submitBtn) submitBtn.disabled = true;
+      showStep6WaitOverlay(mode === 'class' ? 'クラスを作成中...' : '共有フォルダを作成中...');
+      try {
+        const { doc, setDoc } = V15.fsMod;
+        const uid = V15.user.uid;
+        const myName = v16GetUserDisplayName();
+        const code = await v16IssueUniqueCode();
+        const boxId = generateId(mode === 'class' ? 'cls' : 'shr');
+        const colRoot = mode === 'class' ? 'classes' : 'sharedBoxes';
+        const role = mode === 'class' ? 'teacher' : 'owner';
+
+        await setDoc(doc(V15.db, 'inviteCodes', code), {
+          code,
+          kind: mode,
+          boxId,
+          name: raw,
+          ownerUid: uid,
+          ownerName: myName,
+          createdMs: nowMs,
+        });
+
+        const basePayload = {
+          id: boxId,
+          name: raw,
+          code,
+          updatedAt: nowInfo.updatedAt,
+          updatedMs: nowMs,
+          subfolders: [],
+        };
+        if (mode === 'class') {
+          basePayload.teacherUid = uid;
+          basePayload.teacherName = myName;
+        } else {
+          basePayload.ownerUid = uid;
+          basePayload.ownerName = myName;
+        }
+        await setDoc(doc(V15.db, colRoot, boxId), basePayload);
+        await setDoc(doc(V15.db, colRoot, boxId, 'members', uid), {
+          uid,
+          displayName: myName,
+          email: V15.user.email || '',
+          role,
+          joinedMs: nowMs,
+        });
+        await setDoc(doc(V15.db, 'users', uid, 'memberships', boxId), {
+          boxId,
+          kind: mode,
+          role,
+          name: raw,
+          code,
+          joinedMs: nowMs,
+        });
+
+        await window.v16SyncAllBoxes(true);
+        const parentKey = mode === 'class' ? 'classbox' : 'sharedbox';
+        if (!AppState.expandedFolderIds.includes(parentKey)) AppState.expandedFolderIds.push(parentKey);
+        AppState.selectedFolderId = boxId;
+        saveState();
+        renderHomeView();
+
+        document.getElementById('v16-cbox-form-view')?.classList.add('hidden');
+        document.getElementById('v16-cbox-submit')?.classList.add('hidden');
+        document.getElementById('v16-cbox-result-view')?.classList.remove('hidden');
+        const resTitle = document.getElementById('v16-cbox-res-title');
+        const codeEl = document.getElementById('v16-cbox-issued-code');
+        if (resTitle) resTitle.textContent = mode === 'class' ? `クラス「${raw}」を作成しました` : `共有フォルダ「${raw}」を作成しました`;
+        if (codeEl) codeEl.textContent = code;
+      } catch (err) {
+        console.error('[v16] create class/shared failed', err);
+        v14ShowLiquidGlassAlert('作成できませんでした', 'Firestore ルールおよびネットワーク接続をご確認ください。');
+      } finally {
+        hideStep6WaitOverlay();
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    // 6桁招待コード テンキーモーダル＆参加処理
+    function v16RenderCodeSlots() {
+      const slots = document.querySelectorAll('#v16-code-boxes .v16-code-slot');
+      slots.forEach((el, idx) => {
+        const ch = V16.codeDigits[idx] || '';
+        el.textContent = ch || '-';
+        el.classList.toggle('is-filled', !!ch);
+      });
+    }
+
+    window.v16OpenCodeModal = function () {
+      if (!v16RequireGoogleLogin('招待コードでの参加')) return;
+      V16.codeDigits = '';
+      V16.codeSubmitting = false;
+      v16RenderCodeSlots();
+      document.getElementById('v16-code-loading')?.classList.add('hidden');
+      document.getElementById('v16-code-error')?.classList.add('hidden');
+      document.getElementById('v16-code-modal')?.classList.remove('hidden');
+    };
+
+    async function v16JoinByInviteCode(code) {
+      if (!v16RequireGoogleLogin('クラス・共有ボックスへの参加')) return;
+      if (V16.codeSubmitting) return;
+      V16.codeSubmitting = true;
+      const loadEl = document.getElementById('v16-code-loading');
+      const errEl = document.getElementById('v16-code-error');
+      loadEl?.classList.remove('hidden');
+      errEl?.classList.add('hidden');
+
+      try {
+        const { doc, getDoc, setDoc } = V15.fsMod;
+        const cSnap = await getDoc(doc(V15.db, 'inviteCodes', code));
+        if (!cSnap.exists()) {
+          if (errEl) {
+            errEl.textContent = '招待コードが見つかりません。番号を確認してください。';
+            errEl.classList.remove('hidden');
+          } else {
+            v14ShowLiquidGlassAlert('招待コードが見つかりません', '6桁の招待コードをご確認のうえ再度お試しください。');
+          }
+          V16.codeDigits = '';
+          v16RenderCodeSlots();
+          return;
+        }
+        const info = cSnap.data();
+        const kind = info.kind === 'shared' ? 'shared' : 'class';
+        const colRoot = kind === 'class' ? 'classes' : 'sharedBoxes';
+        const boxId = info.boxId;
+        const uid = V15.user.uid;
+        const myName = v16GetUserDisplayName();
+        const role = info.ownerUid === uid ? (kind === 'class' ? 'teacher' : 'owner') : (kind === 'class' ? 'student' : 'member');
+        const nowMs = Date.now();
+
+        await setDoc(doc(V15.db, colRoot, boxId, 'members', uid), {
+          uid,
+          displayName: myName,
+          email: V15.user.email || '',
+          role,
+          joinedMs: nowMs,
+        }, { merge: true });
+
+        await setDoc(doc(V15.db, 'users', uid, 'memberships', boxId), {
+          boxId,
+          kind,
+          role,
+          name: info.name || 'ボックス',
+          code,
+          joinedMs: nowMs,
+        }, { merge: true });
+
+        await window.v16SyncAllBoxes(true);
+        const parentKey = kind === 'class' ? 'classbox' : 'sharedbox';
+        if (!AppState.expandedFolderIds.includes(parentKey)) AppState.expandedFolderIds.push(parentKey);
+        AppState.selectedFolderId = boxId;
+        AppState.currentView = 'home';
+        saveState();
+        renderHomeView();
+        document.getElementById('v16-code-modal')?.classList.add('hidden');
+      } catch (err) {
+        console.warn('[v16] join by code failed', err);
+        if (errEl) {
+          errEl.textContent = '参加に失敗しました。接続と Firestore ルールを確認してください。';
+          errEl.classList.remove('hidden');
+        } else {
+          v14ShowLiquidGlassAlert('参加できませんでした', '招待コードの照合中にエラーが発生しました。');
+        }
+      } finally {
+        loadEl?.classList.add('hidden');
+        V16.codeSubmitting = false;
+      }
+    }
+
+    // ホーム上部クイックアクションバー＆参加者ボタン制御
+    window.v16SyncHomeHeaderControls = function (pathNodes, folderNode) {
+      const partBtn = document.getElementById('btn-box-participants');
+      const bar = document.getElementById('v16-box-quick-actions');
+      const rootId = pathNodes?.[0]?.id || 'mybox';
+      const inBoxChild = (rootId === 'classbox' || rootId === 'sharedbox') && pathNodes.length >= 2;
+      if (partBtn) partBtn.classList.toggle('hidden', !inBoxChild);
+      if (!bar) return;
+
+      bar.innerHTML = '';
+      const addBtn = (text, icon, primary, onClick) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `v16-qact-btn ${primary ? 'is-primary' : ''}`;
+        b.innerHTML = `<span class="material-symbols-outlined" style="font-size:17px;">${icon}</span><span>${v16EscHtml(text)}</span>`;
+        b.addEventListener('click', onClick);
+        bar.appendChild(b);
+      };
+
+      if (rootId === 'classbox' && pathNodes.length === 1) {
+        addBtn('クラスを作成', 'school', true, () => window.v16OpenCreateBoxModal('class'));
+        addBtn('クラスに参加', 'group_add', false, () => window.v16OpenCodeModal());
+      } else if (rootId === 'sharedbox' && pathNodes.length === 1) {
+        addBtn('共有フォルダを作成', 'folder_shared', true, () => window.v16OpenCreateBoxModal('shared'));
+        addBtn('招待コードで参加', 'key', false, () => window.v16OpenCodeModal());
+      } else if (inBoxChild) {
+        const ctx = v16ResolveBoxContext(folderNode?.id);
+        if (ctx?.kind === 'shared' || (ctx?.kind === 'class' && ctx.role === 'teacher')) {
+          addBtn('フォルダ作成', 'create_new_folder', false, () => window.v16OpenCreateBoxModal('folder'));
+        }
+        if (ctx?.code) {
+          addBtn(`招待コード：${ctx.code}`, 'key', false, () => v16OpenBoxInfoModal());
+        }
+      } else if (rootId === 'mybox') {
+        addBtn('フォルダ作成', 'create_new_folder', false, () => window.v16OpenCreateBoxModal('folder'));
+      }
+      bar.classList.toggle('hidden', bar.children.length === 0);
+    };
+
+    window.v16ExportSupportLog = function () {
+      const data = {
+        app: 'AmiMoji ClassRoom',
+        version: 'v16.0.0',
+        exportedAt: new Date().toISOString(),
+        online: navigator.onLine,
+        loggedIn: !!V15.user,
+        uid: V15.user?.uid || null,
+        selectedFolderId: AppState.selectedFolderId,
+        noteCount: (AppState.notes || []).length,
+        classBoxCount: V16.classBoxes.size,
+        sharedBoxCount: V16.sharedBoxes.size,
+        theme: AppState.theme,
+        mode: AppState.mode,
+        systemOptions: AppState.systemOptions,
+        userAgent: navigator.userAgent,
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      a.href = url;
+      a.download = `AmiMoji_support_log_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
+    window.v16ToggleTabHistoryMenu = function (anchorBtn) {
+      const menu = document.getElementById('v16-tab-history-menu');
+      if (!menu) return;
+      const willShow = menu.classList.contains('hidden');
+      if (!willShow) { menu.classList.add('hidden'); return; }
+
+      const recent = [...(AppState.notes || [])]
+        .sort((a, b) => (b.updatedMs || parseUpdatedAt(b.updatedAt)) - (a.updatedMs || parseUpdatedAt(a.updatedAt)))
+        .slice(0, 12);
+
+      menu.innerHTML = `<div class="v6-menu-sub-header" style="padding:4px 10px 6px;"><span class="v6-menu-sub-title">最近使ったノート履歴</span></div>`;
+      if (!recent.length) {
+        menu.innerHTML += '<div class="px-3 py-3 text-xs text-gray-500">ノート履歴はありません</div>';
+      } else {
+        recent.forEach((n) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'v5-menu-item';
+          btn.innerHTML = `<span class="material-symbols-outlined">description</span><span class="flex-1 truncate">${v16EscHtml(n.title || '無題のノート')}</span><span class="text-[11px] opacity-60">${v16EscHtml((n.updatedAt || '').split(' ')[0])}</span>`;
+          btn.addEventListener('click', () => {
+            menu.classList.add('hidden');
+            openNoteEditor(n.id);
+          });
+          menu.appendChild(btn);
+        });
+      }
+
+      if (anchorBtn) {
+        const br = anchorBtn.getBoundingClientRect();
+        menu.style.top = `${Math.round(br.bottom + 6)}px`;
+        menu.style.right = `${Math.max(8, Math.round(window.innerWidth - br.right - 2))}px`;
+        menu.style.left = 'auto';
+      }
+      menu.classList.remove('hidden');
+    };
+
+    function initV16Features() {
+      try {
+        // 1. 画面下のスナックバー／ボトムダイアログを完全抑止
+        const sbHost = document.getElementById('m3-snackbar-container');
+        if (sbHost) sbHost.innerHTML = '';
+        window.showSnackbar = function (message, options = {}) {
+          if (options && options.forceAlert) {
+            v14ShowLiquidGlassAlert(options.title || 'お知らせ', message, options);
+          }
+        };
+        if (typeof showSnackbar !== 'undefined') showSnackbar = window.showSnackbar;
+
+        document.getElementById('v16-lg-alert-action')?.addEventListener('click', () => {
+          document.getElementById('v14-lg-alert-backdrop')?.classList.add('hidden');
+          const fn = _v14AlertActionCb;
+          _v14AlertActionCb = null;
+          if (typeof fn === 'function') fn();
+        });
+
+        // 2. ダミーボタン解消：「書式」「言語の選択」「授業参加設定の参加ボタン」
+        if (!AppState.systemOptions.textMode) AppState.systemOptions.textMode = {};
+        if (!AppState.systemOptions.textMode.defaultStyle) AppState.systemOptions.textMode.defaultStyle = '標準';
+        if (!AppState.systemOptions.textMode.language) AppState.systemOptions.textMode.language = '日本語 / English';
+
+        const syncTextModeCustomLabels = () => {
+          const sv = document.getElementById('v16-tm-style-val');
+          const lv = document.getElementById('v16-tm-lang-val');
+          if (sv) sv.textContent = AppState.systemOptions.textMode?.defaultStyle || '標準';
+          if (lv) lv.textContent = AppState.systemOptions.textMode?.language || '日本語 / English';
+        };
+        syncTextModeCustomLabels();
+        if (typeof syncSystemOptionsModalUI === 'function') {
+          const _v16o_syncSys = syncSystemOptionsModalUI;
+          syncSystemOptionsModalUI = function () {
+            const r = _v16o_syncSys.apply(this, arguments);
+            syncTextModeCustomLabels();
+            return r;
+          };
+        }
+
+        const styleList = ['標準', '見出し', 'ゴシック太字', '明朝'];
+        document.getElementById('btn-v16-tm-style')?.addEventListener('click', () => {
+          const cur = AppState.systemOptions.textMode?.defaultStyle || '標準';
+          const next = styleList[(styleList.indexOf(cur) + 1) % styleList.length];
+          AppState.systemOptions.textMode.defaultStyle = next;
+          syncTextModeCustomLabels();
+          saveState();
+        });
+
+        const langList = ['日本語 / English', '日本語のみ', 'English'];
+        document.getElementById('btn-v16-tm-lang')?.addEventListener('click', () => {
+          const cur = AppState.systemOptions.textMode?.language || '日本語 / English';
+          const next = langList[(langList.indexOf(cur) + 1) % langList.length];
+          AppState.systemOptions.textMode.language = next;
+          syncTextModeCustomLabels();
+          saveState();
+        });
+
+        document.getElementById('btn-sysopt-join-class')?.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const codeInput = document.getElementById('opt-part-classCode');
+          const raw = (codeInput?.value || '').trim();
+          const digits = raw.replace(/\D/g, '');
+          if (typeof closeStep6SystemOptionsModal === 'function') closeStep6SystemOptionsModal();
+          if (/^\d{6}$/.test(digits)) {
+            v16JoinByInviteCode(digits);
+          } else {
+            window.v16OpenCodeModal();
+          }
+        }, true);
+
+        // 3. モーダル・ヘッダーイベント
+        document.getElementById('btn-box-participants')?.addEventListener('click', () => v16OpenBoxInfoModal());
+        document.getElementById('v16-binfo-close')?.addEventListener('click', () => {
+          document.getElementById('v16-box-info-modal')?.classList.add('hidden');
+        });
+        document.getElementById('v16-box-info-modal')?.addEventListener('click', (e) => {
+          if (e.target.id === 'v16-box-info-modal') e.target.classList.add('hidden');
+        });
+
+        document.getElementById('v16-cbox-cancel')?.addEventListener('click', () => {
+          document.getElementById('v16-create-box-modal')?.classList.add('hidden');
+        });
+        document.getElementById('v16-cbox-close-ok')?.addEventListener('click', () => {
+          document.getElementById('v16-create-box-modal')?.classList.add('hidden');
+        });
+        document.getElementById('v16-create-box-modal')?.addEventListener('click', (e) => {
+          if (e.target.id === 'v16-create-box-modal') e.target.classList.add('hidden');
+        });
+        document.getElementById('v16-cbox-submit')?.addEventListener('click', () => v16SubmitCreateBoxModal());
+        document.getElementById('v16-cbox-input')?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); v16SubmitCreateBoxModal(); }
+        });
+        document.getElementById('v16-cbox-copy-code')?.addEventListener('click', async () => {
+          const code = (document.getElementById('v16-cbox-issued-code')?.textContent || '').trim();
+          if (!code) return;
+          const ok = await v16CopyText(code);
+          const btn = document.getElementById('v16-cbox-copy-code');
+          if (ok && btn) {
+            btn.textContent = 'コピーしました';
+            setTimeout(() => { if (btn) btn.textContent = 'コードをコピー'; }, 1400);
+          }
+        });
+
+        // 6桁テンキーイベント
+        document.getElementById('v16-code-cancel')?.addEventListener('click', () => {
+          document.getElementById('v16-code-modal')?.classList.add('hidden');
+        });
+        document.getElementById('v16-code-modal')?.addEventListener('click', (e) => {
+          if (e.target.id === 'v16-code-modal') e.target.classList.add('hidden');
+        });
+        document.getElementById('v16-keypad-grid')?.addEventListener('click', (e) => {
+          const keyBtn = e.target.closest('[data-key]');
+          if (!keyBtn || V16.codeSubmitting) return;
+          const k = keyBtn.dataset.key;
+          if (k === 'back') {
+            V16.codeDigits = V16.codeDigits.slice(0, -1);
+            document.getElementById('v16-code-error')?.classList.add('hidden');
+            v16RenderCodeSlots();
+            return;
+          }
+          if (/^\d$/.test(k) && V16.codeDigits.length < 6) {
+            V16.codeDigits += k;
+            document.getElementById('v16-code-error')?.classList.add('hidden');
+            v16RenderCodeSlots();
+            if (V16.codeDigits.length === 6) {
+              v16JoinByInviteCode(V16.codeDigits);
+            }
+          }
+        });
+        window.addEventListener('keydown', (e) => {
+          const modal = document.getElementById('v16-code-modal');
+          if (!modal || modal.classList.contains('hidden') || V16.codeSubmitting) return;
+          if (/^\d$/.test(e.key) && V16.codeDigits.length < 6) {
+            e.preventDefault();
+            V16.codeDigits += e.key;
+            document.getElementById('v16-code-error')?.classList.add('hidden');
+            v16RenderCodeSlots();
+            if (V16.codeDigits.length === 6) v16JoinByInviteCode(V16.codeDigits);
+          } else if (e.key === 'Backspace') {
+            e.preventDefault();
+            V16.codeDigits = V16.codeDigits.slice(0, -1);
+            v16RenderCodeSlots();
+          } else if (e.key === 'Escape') {
+            modal.classList.add('hidden');
+          }
+        });
+
+        // 「みんなの回答」＆閲覧バナー
+        document.getElementById('v16-ev-close')?.addEventListener('click', () => {
+          document.getElementById('v16-everyone-modal')?.classList.add('hidden');
+        });
+        document.getElementById('v16-ev-refresh')?.addEventListener('click', () => v16OpenEveryoneModal());
+        document.getElementById('v16-everyone-modal')?.addEventListener('click', (e) => {
+          if (e.target.id === 'v16-everyone-modal') e.target.classList.add('hidden');
+        });
+        document.getElementById('v16-btn-exit-inspect')?.addEventListener('click', () => v16ExitInspectMode(true));
+
+        // 外側クリックで履歴メニューを閉じる
+        document.addEventListener('click', (e) => {
+          const hMenu = document.getElementById('v16-tab-history-menu');
+          if (hMenu && !hMenu.classList.contains('hidden')) {
+            if (!e.target.closest('#v16-tab-history-menu') && !e.target.closest('.v13-tab-history-btn')) {
+              hMenu.classList.add('hidden');
+            }
+          }
+        });
+
+        // 4. 展開式右ドック＆プレゼンス制御（capture相で旧v14の簡易ハンドラに優先）
+        const rightDock = document.getElementById('v14-right-dock');
+        if (rightDock) {
+          rightDock.addEventListener('click', (e) => {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            const id = btn.id;
+
+            if (id === 'v14-dock-toggle') {
+              e.preventDefault(); e.stopImmediatePropagation();
+              if (rightDock.classList.contains('is-collapsed')) {
+                v16SetDockExpanded(false);
+              } else {
+                v16SetDockExpanded(!rightDock.classList.contains('is-expanded'));
+              }
+              return;
+            }
+            if (id === 'v14-dock-count') {
+              e.preventDefault(); e.stopImmediatePropagation();
+              v16SetDockExpanded(true);
+              return;
+            }
+            if (id === 'v16-dock-collapse-btn') {
+              e.preventDefault(); e.stopImmediatePropagation();
+              v16SetDockExpanded(false);
+              return;
+            }
+            if (id === 'v16-dock-tools-btn') {
+              e.preventDefault(); e.stopImmediatePropagation();
+              if (typeof v14ToggleDockFlyout === 'function') v14ToggleDockFlyout();
+              return;
+            }
+            if (id === 'v14-dock-ok' || id === 'v16-dock-ok-exp') {
+              e.preventDefault(); e.stopImmediatePropagation();
+              V16.myPresenceStatus = V16.myPresenceStatus === 'ok' ? '' : 'ok';
+              const activeNote = typeof getActiveEditorNote === 'function' ? getActiveEditorNote() : null;
+              if (activeNote && !V16.inspectingStudentUid) activeNote.myStatus = V16.myPresenceStatus;
+              v16SyncStatusButtonsUI();
+              v16WriteMyPresence(true);
+              v16RenderDockParticipants();
+              return;
+            }
+            if (id === 'v14-dock-help' || id === 'v16-dock-help-exp') {
+              e.preventDefault(); e.stopImmediatePropagation();
+              V16.myPresenceStatus = V16.myPresenceStatus === 'help' ? '' : 'help';
+              const activeNote = typeof getActiveEditorNote === 'function' ? getActiveEditorNote() : null;
+              if (activeNote && !V16.inspectingStudentUid) activeNote.myStatus = V16.myPresenceStatus;
+              v16SyncStatusButtonsUI();
+              v16WriteMyPresence(true);
+              v16RenderDockParticipants();
+              return;
+            }
+            if (id === 'v16-dock-personal-btn') {
+              e.preventDefault(); e.stopImmediatePropagation();
+              v16ExitInspectMode(true);
+              return;
+            }
+            if (id === 'v14-dock-everyone' || id === 'v16-dock-everyone-exp') {
+              e.preventDefault(); e.stopImmediatePropagation();
+              v16OpenEveryoneModal();
+              return;
+            }
+            if (id === 'v14-dock-sync' || id === 'v16-dock-sync-exp') {
+              e.preventDefault(); e.stopImmediatePropagation();
+              const activeNote = typeof getActiveEditorNote === 'function' ? getActiveEditorNote() : null;
+              if (V16.activeBoxCtx && activeNote && V15.user) {
+                v16PushBoxNoteFull(V16.activeBoxCtx, activeNote).then(() => v16PullBoxNotes(V16.activeBoxCtx.meta)).catch(() => {});
+              } else if (V15.user && typeof v15FullSync === 'function') {
+                v15FullSync(true);
+              } else {
+                saveState();
+              }
+              return;
+            }
+          }, true);
+        }
+
+        // 5. 閲覧モード（生徒個別ページ読み取り専用）時のキャンバス編集ブロック
+        const paperStage = document.getElementById('editor-paper-stage');
+        paperStage?.addEventListener('pointerdown', (e) => {
+          if (V16.inspectingStudentUid) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+          }
+        }, true);
+
+        // 6. エディタ開閉・saveState・ノート削除フック
+        if (typeof openStep3NoteEditor === 'function') {
+          const _v16o_openEd = openStep3NoteEditor;
+          openStep3NoteEditor = function () {
+            const r = _v16o_openEd.apply(this, arguments);
+            const activeNote = typeof getActiveEditorNote === 'function' ? getActiveEditorNote() : null;
+            v16OnEditorOpen(activeNote);
+            return r;
+          };
+        }
+        if (typeof closeStep3NoteEditor === 'function') {
+          const _v16o_closeEd = closeStep3NoteEditor;
+          closeStep3NoteEditor = function () {
+            v16OnEditorClose();
+            return _v16o_closeEd.apply(this, arguments);
+          };
+        }
+
+        const _v16o_saveState = saveState;
+        saveState = function () {
+          if (V16.inspectingStudentUid && !V16.applyingRemote) {
+            return true;
+          }
+          const r = _v16o_saveState.apply(this, arguments);
+          if (V15.user && !V15.applyingRemote && !V16.applyingRemote && AppState.currentView === 'editor') {
+            const activeNote = typeof getActiveEditorNote === 'function' ? getActiveEditorNote() : null;
+            if (activeNote && (activeNote.boxKind === 'class' || activeNote.boxKind === 'shared')) {
+              v16ScheduleActiveBoxSave(activeNote, activeNote.boxKind === 'shared' ? 350 : 650);
+            }
+          }
+          return r;
+        };
+
+        if (typeof deleteSelectedNotes === 'function') {
+          const _v16o_delNotes = deleteSelectedNotes;
+          deleteSelectedNotes = function () {
+            const selIds = [...(AppState.homeUi?.selectedNoteIds || [])];
+            const victims = selIds.map((id) => (AppState.notes || []).find((n) => n.id === id)).filter(Boolean);
+            const blocked = victims.some((n) => {
+              const c = v16ResolveNoteCtx(n);
+              return c?.kind === 'class' && c.role !== 'teacher';
+            });
+            if (blocked) {
+              v14ShowLiquidGlassAlert('削除できません', 'クラスで配布されたノートは先生のみ削除できます。');
+              return;
+            }
+            const r = _v16o_delNotes.apply(this, arguments);
+            if (V15.user && V15.db && V15.fsMod) {
+              const { doc, setDoc } = V15.fsMod;
+              victims.forEach((n) => {
+                const ctx = v16ResolveNoteCtx(n);
+                if (!ctx) return;
+                const colRoot = ctx.kind === 'class' ? 'classes' : 'sharedBoxes';
+                setDoc(doc(V15.db, colRoot, ctx.boxId, 'notes', n.id), { deleted: true, updatedMs: Date.now() }, { merge: true }).catch(() => {});
+              });
+            }
+            return r;
+          };
+        }
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') {
+            v16WriteMyPresence(false);
+          } else if (AppState.currentView === 'editor' && V16.activeBoxCtx) {
+            v16WriteMyPresence(true);
+          }
+        });
+
+        window.V16Collab = {
+          syncAll: () => window.v16SyncAllBoxes(true),
+          runTopbarSync: () => window.v16RunTopbarSync(),
+          openCreateBox: (m) => window.v16OpenCreateBoxModal(m),
+          openCodeModal: () => window.v16OpenCodeModal(),
+          exitInspect: () => v16ExitInspectMode(true),
+        };
+      } catch (err) {
+        console.error('[v16] init failed', err);
+      }
+    }
+
     function initApp() {
       try {
         // 1. localStorage から状態を復元（初回はデフォルトデータを投入）
@@ -5228,6 +7533,7 @@
         if (typeof initV13Features === 'function') initV13Features(); // v13.0
         if (typeof initV14Features === 'function') initV14Features(); // v14.0
         if (typeof initV15Firebase === 'function') initV15Firebase(); // v15.0
+        if (typeof initV16Features === 'function') initV16Features(); // v16.0
 
         // 4. Step 1 単体実行時のプレビューパネル表示＆イベント設定
         bindStep1PreviewEvents();
@@ -5241,7 +7547,6 @@
         });
       } catch (err) {
         console.error('[AmiMoji ClassRoom M3] 初期化中にエラーが発生しました:', err);
-        showSnackbar('アプリの初期化中にエラーが発生しました。');
       }
     }
 

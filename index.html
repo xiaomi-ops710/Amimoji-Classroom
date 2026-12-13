@@ -197,16 +197,18 @@
               <div id="home-user-profile" class="text-sm sm:text-base font-semibold truncate tracking-tight">
                 ゲストユーザー
               </div>
-              <div id="v13-sync-status" class="hidden" aria-live="polite">
-                <div class="v9-ios-spinner v13-sync-spin" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
-                <span id="v13-sync-label">マイボックス の同期中です</span>
-              </div>
             </div>
           </div>
         </div>
 
-        <!-- 右側：クラウド同期・＋新規ノート・≡システムオプション・赤い角丸AmiMoJiアプリアイコン -->
+        <!-- 右側：同期ステータス（上からスライド）・クラウド同期・＋新規ノート・≡システムオプション・赤い角丸AmiMoJiアプリアイコン -->
         <div class="flex items-center gap-1 sm:gap-1.5 flex-shrink-0">
+          <div id="v16-sync-slot" class="v16-sync-slot" aria-live="polite">
+            <div id="v13-sync-status" class="hidden">
+              <div class="v9-ios-spinner v13-sync-spin" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+              <span id="v13-sync-label">ユーザーの情報を確認しています…</span>
+            </div>
+          </div>
           <button id="btn-cloud-sync"
                   type="button"
                   class="m3-icon-btn"
@@ -357,8 +359,14 @@
                 </div>
               </div>
 
-              <!-- 右端：選択ボタン -->
+              <!-- 右端：参加者・選択ボタン -->
               <div class="flex items-center gap-2">
+                <button id="btn-box-participants"
+                        type="button"
+                        class="hidden m3-btn m3-btn-outlined"
+                        style="height: 32px; padding: 0 14px; font-size: 13px;">
+                  参加者
+                </button>
                 <button id="btn-toggle-select-mode"
                         type="button"
                         class="m3-btn m3-btn-outlined"
@@ -367,6 +375,9 @@
                 </button>
               </div>
             </div>
+
+            <!-- [v16.0] クラスボックス／共有ボックス用 クイックアクションバー -->
+            <div id="v16-box-quick-actions" class="hidden v16-box-quick-actions"></div>
 
             <!-- 折りたたみ検索バー（検索トグル ON 時に展開） -->
             <div id="home-search-bar-wrap"
@@ -789,34 +800,79 @@
           </div>
         </div>
 
-        <!-- [v14.0] 編集画面右上ユーザー名バッジ＆右端クラス・参加者フローティングドック（IMG_5649 準拠） -->
+        <!-- [v14.0 / v16.0] 編集画面右上ユーザー名バッジ＆右端展開式クラス・参加者ドック -->
+        <div id="v16-inspect-banner" class="hidden">
+          <span id="v16-inspect-label">生徒のノートを閲覧中（読み取り専用）</span>
+          <button type="button" id="v16-btn-exit-inspect">自分のページに戻る</button>
+        </div>
         <div id="v14-editor-user-badge" title="現在のユーザー">ゲストユーザー</div>
         <aside id="v14-right-dock" aria-label="クラス・参加者ドック">
-          <div class="v14-dock-top">
-            <button type="button" id="v14-dock-ok" class="v14-dock-box-btn v14-dock-ok" title="わかった／完了サイン" aria-pressed="false">
-              <span class="v14-double-circle" aria-hidden="true"></span>
-            </button>
-            <button type="button" id="v14-dock-help" class="v14-dock-box-btn v14-dock-help" title="質問・ヘルプサイン" aria-pressed="false">
-              <span class="material-symbols-rounded">question_mark</span>
-            </button>
-            <button type="button" id="v14-dock-everyone" class="v14-dock-plain-btn" title="みんなの画面一覧">
-              <span class="v14-dock-grid-ico" aria-hidden="true">
-                <span class="material-symbols-rounded">grid_view</span>
-              </span>
-              <span class="v14-dock-mini-label">みんな</span>
-            </button>
-            <button type="button" id="v14-dock-count" class="v14-dock-plain-btn" title="参加人数">
-              <span class="material-symbols-rounded" style="font-size: 21px;">person</span>
-              <span id="v14-dock-count-num" class="v14-dock-mini-label">1</span>
-            </button>
+          <div class="v16-dock-collapsed-view">
+            <div class="v14-dock-top">
+              <button type="button" id="v14-dock-ok" class="v14-dock-box-btn v14-dock-ok" title="できました！" aria-pressed="false">
+                <span class="v14-double-circle" aria-hidden="true"></span>
+              </button>
+              <button type="button" id="v14-dock-help" class="v14-dock-box-btn v14-dock-help" title="ヘルプ！" aria-pressed="false">
+                <span class="material-symbols-rounded">question_mark</span>
+              </button>
+              <button type="button" id="v14-dock-everyone" class="v14-dock-plain-btn" title="みんなの画面一覧">
+                <span class="v14-dock-grid-ico" aria-hidden="true">
+                  <span class="material-symbols-rounded">grid_view</span>
+                </span>
+                <span class="v14-dock-mini-label">みんな</span>
+              </button>
+              <button type="button" id="v14-dock-count" class="v14-dock-plain-btn" title="参加人数（クリックで展開）">
+                <span class="material-symbols-rounded" style="font-size: 21px;">person</span>
+                <span id="v14-dock-count-num" class="v14-dock-mini-label">1</span>
+              </button>
+            </div>
+            <div class="v14-dock-bottom">
+              <button type="button" id="v14-dock-sync" class="v14-dock-plain-btn" title="ノートを同期">
+                <span class="material-symbols-rounded" style="font-size: 21px; color: #AEAEB4;">sync</span>
+              </button>
+              <button type="button" id="v14-dock-toggle" class="v14-dock-collapse-tab" title="ドックを展開" aria-expanded="false">
+                <span class="material-symbols-rounded">chevron_left</span>
+              </button>
+            </div>
           </div>
-          <div class="v14-dock-bottom">
-            <button type="button" id="v14-dock-sync" class="v14-dock-plain-btn" title="ノートを同期">
-              <span class="material-symbols-rounded" style="font-size: 21px; color: #AEAEB4;">sync</span>
-            </button>
-            <button type="button" id="v14-dock-toggle" class="v14-dock-collapse-tab" title="表示補助・ミニマップ／ズーム／レイヤー" aria-expanded="false">
-              <span class="material-symbols-rounded">chevron_left</span>
-            </button>
+
+          <div class="v16-dock-expanded-view">
+            <div class="v16-exp-top-actions">
+              <button type="button" id="v16-dock-personal-btn" class="v16-exp-wide-btn">
+                <span class="material-symbols-rounded" style="font-size: 20px; color: #6E6E74;">edit_note</span>
+                <span>個別学習ページ</span>
+              </button>
+              <div class="v16-exp-pair">
+                <button type="button" id="v16-dock-ok-exp" class="v16-exp-pair-btn v16-exp-ok" aria-pressed="false">できました！</button>
+                <button type="button" id="v16-dock-help-exp" class="v16-exp-pair-btn v16-exp-help" aria-pressed="false">ヘルプ！</button>
+              </div>
+              <button type="button" id="v16-dock-everyone-exp" class="v16-exp-wide-btn">
+                <span class="material-symbols-rounded" style="font-size: 20px; color: #6E6E74;">grid_view</span>
+                <span>みんなの回答</span>
+              </button>
+            </div>
+
+            <div class="v16-exp-part-head">
+              <span>参加者</span>
+              <span id="v16-dock-online-badge">[ 1 名 ]</span>
+            </div>
+
+            <div id="v16-dock-participants-list" class="v16-exp-part-list">
+              <!-- JS により教師・参加生徒をリアルタイム描画 -->
+            </div>
+
+            <div class="v16-exp-bottom-bar">
+              <button type="button" id="v16-dock-collapse-btn" class="v16-exp-collapse-tab" title="ドックを折りたたむ" aria-label="ドックを折りたたむ">
+                <span class="material-symbols-rounded">chevron_right</span>
+              </button>
+              <button type="button" id="v16-dock-sync-exp" class="v16-exp-bottom-ico" title="ノートを同期" aria-label="ノートを同期">
+                <span class="material-symbols-rounded" style="font-size: 20px;">sync</span>
+              </button>
+              <button type="button" id="v16-dock-tools-btn" class="v16-exp-bottom-tools" title="表示ツール（マップ・ズーム・レイヤー）">
+                <span class="material-symbols-rounded" style="font-size: 18px;">tune</span>
+                <span>表示</span>
+              </button>
+            </div>
           </div>
         </aside>
         <!-- ドック格納タブ「＜」から開閉できるミニマップ・ズーム・補助ツールトレイ -->
@@ -1617,10 +1673,10 @@
             <span class="material-symbols-rounded" style="font-size: 18px;">chevron_left</span>システムオプションに戻る
           </button>
           <div class="step6-opt-group">
-            <div class="step6-opt-row">
+            <button type="button" id="btn-v16-tm-style" class="step6-opt-row w-full bg-transparent border-0 text-left cursor-pointer">
               <span class="text-sm">書式</span>
-              <span class="inline-flex items-center gap-1 text-xs" style="color: #8E8E93;">標準 <span class="material-symbols-rounded" style="font-size: 18px;">chevron_right</span></span>
-            </div>
+              <span class="inline-flex items-center gap-1 text-xs" style="color: #8E8E93;"><span id="v16-tm-style-val">標準</span> <span class="material-symbols-rounded" style="font-size: 18px;">chevron_right</span></span>
+            </button>
             <div class="step6-opt-row"><span class="text-sm">スペルチェック</span><label class="m3-switch"><input type="checkbox" id="opt-tm-spellCheck" /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
             <div class="step6-opt-row"><span class="text-sm">テキストユニットの影</span><label class="m3-switch"><input type="checkbox" id="opt-tm-textShadow" /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
           </div>
@@ -1638,10 +1694,10 @@
                   </div>
                 </div>
               </div>
-              <div class="step6-opt-row">
+              <button type="button" id="btn-v16-tm-lang" class="step6-opt-row w-full bg-transparent border-0 text-left cursor-pointer">
                 <span class="text-sm">言語の選択</span>
-                <span class="inline-flex items-center gap-1 text-xs" style="color: #8E8E93;">日本語 / English <span class="material-symbols-rounded" style="font-size: 18px;">chevron_right</span></span>
-              </div>
+                <span class="inline-flex items-center gap-1 text-xs" style="color: #8E8E93;"><span id="v16-tm-lang-val">日本語 / English</span> <span class="material-symbols-rounded" style="font-size: 18px;">chevron_right</span></span>
+              </button>
               <div class="step6-opt-row"><span class="text-sm">1行ずつに分割</span><label class="m3-switch"><input type="checkbox" id="opt-tm-splitLines" /><span class="m3-switch-track"><span class="m3-switch-thumb"></span></span></label></div>
             </div>
           </div>
@@ -2122,11 +2178,11 @@
       </div>
     </div>
 
-    <!-- 処理中のウェイト表示オーバーレイ -->
+    <!-- 処理中のウェイト表示オーバーレイ（8本線のiOS統一スピナー） -->
     <div id="step6-wait-overlay" class="hidden" role="alert" aria-busy="true">
-      <div class="m3-card px-6 py-5 flex items-center gap-4 shadow-xl" style="background-color: var(--md-surface-container-high);">
-        <span class="material-symbols-outlined is-spinning" style="font-size: 28px; color: var(--md-primary);">progress_activity</span>
-        <span id="step6-wait-message" class="text-sm font-bold">処理中...</span>
+      <div class="v16-wait-hud">
+        <div class="v9-ios-spinner v10-light" role="progressbar" aria-label="読み込み中"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        <span id="step6-wait-message" class="v16-wait-msg">処理中...</span>
       </div>
     </div>
 
@@ -2413,9 +2469,104 @@
       <h3 id="v14-lg-alert-title">お知らせ</h3>
       <p id="v14-lg-alert-msg"></p>
       <div class="v14-lg-alert-actions">
+        <button type="button" id="v16-lg-alert-action" class="v14-lg-rect-btn v16-lg-act-primary hidden">実行</button>
         <button type="button" id="v14-lg-alert-ok" class="v14-lg-rect-btn">OK</button>
       </div>
     </div>
   </div>
+
+  <!-- [v16.0] 招待コード入力（6桁テンキーモーダル・参考画像1準拠） -->
+  <div id="v16-code-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="v16-code-title">
+    <div class="v16-code-panel">
+      <div class="v16-code-head">
+        <button type="button" id="v16-code-cancel" class="v16-code-cancel">キャンセル</button>
+        <h2 id="v16-code-title">招待コードの入力</h2>
+        <span class="w-16"></span>
+      </div>
+      <div class="v16-code-body">
+        <div id="v16-code-subtitle" class="v16-code-sub">クラスまたは共有ボックスの6桁コードを入力してください</div>
+        <div id="v16-code-boxes" class="v16-code-boxes" aria-live="polite">
+          <div class="v16-code-slot">-</div>
+          <div class="v16-code-slot">-</div>
+          <div class="v16-code-slot">-</div>
+          <div class="v16-code-slot">-</div>
+          <div class="v16-code-slot">-</div>
+          <div class="v16-code-slot">-</div>
+        </div>
+        <div id="v16-code-loading" class="hidden v16-code-loading">
+          <div class="v9-ios-spinner" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <span>照合・参加しています…</span>
+        </div>
+        <div id="v16-code-error" class="hidden v16-code-error"></div>
+        <div id="v16-keypad-grid" class="v16-keypad-grid" role="group" aria-label="数字キーパッド">
+          <button type="button" class="v16-key-btn" data-key="1">1</button>
+          <button type="button" class="v16-key-btn" data-key="2">2</button>
+          <button type="button" class="v16-key-btn" data-key="3">3</button>
+          <button type="button" class="v16-key-btn" data-key="4">4</button>
+          <button type="button" class="v16-key-btn" data-key="5">5</button>
+          <button type="button" class="v16-key-btn" data-key="6">6</button>
+          <button type="button" class="v16-key-btn" data-key="7">7</button>
+          <button type="button" class="v16-key-btn" data-key="8">8</button>
+          <button type="button" class="v16-key-btn" data-key="9">9</button>
+          <span class="v16-key-spacer" aria-hidden="true"></span>
+          <button type="button" class="v16-key-btn" data-key="0">0</button>
+          <button type="button" class="v16-key-btn" data-key="back" aria-label="1文字消す">←</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- [v16.0] クラス／共有ボックス／フォルダ作成＆コード発行結果モーダル -->
+  <div id="v16-create-box-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="v16-cbox-title">
+    <div class="v16-cbox-panel">
+      <div class="v16-code-head">
+        <button type="button" id="v16-cbox-cancel" class="v16-code-cancel">キャンセル</button>
+        <h2 id="v16-cbox-title">フォルダ作成</h2>
+        <button type="button" id="v16-cbox-submit" class="v16-code-done">作成</button>
+      </div>
+      <div id="v16-cbox-form-view" class="v16-cbox-body">
+        <label for="v16-cbox-input" id="v16-cbox-label" class="v16-cbox-label">名前を入力してください</label>
+        <input id="v16-cbox-input" type="text" class="v16-cbox-input" maxlength="60" placeholder="例：2年4組 数学" />
+        <div id="v16-cbox-desc" class="v16-cbox-desc"></div>
+      </div>
+      <div id="v16-cbox-result-view" class="hidden v16-cbox-body text-center">
+        <div id="v16-cbox-res-title" class="text-sm font-bold mb-1">クラスを作成しました</div>
+        <div class="text-xs mb-3" style="color: #66666C;">参加者に以下の6桁招待コードを共有してください</div>
+        <div id="v16-cbox-issued-code" class="v16-issued-code">000000</div>
+        <div class="flex items-center justify-center gap-2 mt-4">
+          <button type="button" id="v16-cbox-copy-code" class="v14-lg-rect-btn" style="min-width: 120px; width: auto;">コードをコピー</button>
+          <button type="button" id="v16-cbox-close-ok" class="v14-lg-rect-btn v16-lg-act-primary" style="min-width: 110px; width: auto;">閉じる</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- [v16.0] ボックス参加者・招待コード情報モーダル -->
+  <div id="v16-box-info-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="v16-binfo-title">
+    <div class="v16-cbox-panel" style="width: min(92vw, 440px);">
+      <div class="v16-code-head">
+        <span class="w-12"></span>
+        <h2 id="v16-binfo-title">参加者・招待コード</h2>
+        <button type="button" id="v16-binfo-close" class="v16-code-cancel">閉じる</button>
+      </div>
+      <div id="v16-binfo-body" class="v16-cbox-body" style="max-height: 70vh; overflow-y: auto;"></div>
+    </div>
+  </div>
+
+  <!-- [v16.0] 教師用「みんなの回答」リアルタイム一覧モーダル -->
+  <div id="v16-everyone-modal" class="hidden m3-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="v16-ev-title">
+    <div class="v16-ev-panel">
+      <div class="v16-code-head">
+        <button type="button" id="v16-ev-refresh" class="v16-code-cancel" style="color: #2480EA;">更新</button>
+        <h2 id="v16-ev-title">みんなの回答</h2>
+        <button type="button" id="v16-ev-close" class="v16-code-cancel">閉じる</button>
+      </div>
+      <div id="v16-ev-sub" class="v16-ev-sub">生徒カードをタップするとその生徒のノートを開いて確認できます</div>
+      <div id="v16-ev-grid" class="v16-ev-grid"></div>
+    </div>
+  </div>
+
+  <!-- [v16.0] タブバー右端・履歴ポップオーバー -->
+  <div id="v16-tab-history-menu" class="v5-home-add-menu hidden" role="menu" aria-label="最近使ったノート履歴"></div>
 </body>
 </html>

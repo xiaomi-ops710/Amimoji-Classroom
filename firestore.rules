@@ -1,9 +1,105 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // ログイン済みの本人のみ自分のノート・設定を読み書き可能（Spark 無料枠対応）
+    // 個人マイボックス・設定（ログイン本人のみ）
     match /users/{userId}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // 6桁招待コード（重複防止・ログインユーザーのみ検索/発行可）
+    match /inviteCodes/{code} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null
+                    && !exists(/databases/$(database)/documents/inviteCodes/$(code))
+                    && request.resource.data.ownerUid == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // クラスボックス（教師が作成・配布、生徒は個別コピーへ保存＆リアルタイム出席管理）
+    match /classes/{classId} {
+      allow create: if request.auth != null && request.resource.data.teacherUid == request.auth.uid;
+      allow get, list: if request.auth != null;
+      allow update, delete: if request.auth != null && resource.data.teacherUid == request.auth.uid;
+
+      match /members/{memberId} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null && (
+          request.auth.uid == memberId ||
+          get(/databases/$(database)/documents/classes/$(classId)).data.teacherUid == request.auth.uid
+        );
+      }
+
+      match /notes/{noteId} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null &&
+          get(/databases/$(database)/documents/classes/$(classId)).data.teacherUid == request.auth.uid;
+
+        match /pages/{pageId} {
+          allow read: if request.auth != null;
+          allow write: if request.auth != null &&
+            get(/databases/$(database)/documents/classes/$(classId)).data.teacherUid == request.auth.uid;
+        }
+
+        // 生徒専用の個別コピー（本人と教師のみアクセス可）
+        match /submissions/{studentId} {
+          allow read: if request.auth != null && (
+            request.auth.uid == studentId ||
+            get(/databases/$(database)/documents/classes/$(classId)).data.teacherUid == request.auth.uid
+          );
+          allow write: if request.auth != null && request.auth.uid == studentId;
+
+          match /pages/{pageId} {
+            allow read: if request.auth != null && (
+              request.auth.uid == studentId ||
+              get(/databases/$(database)/documents/classes/$(classId)).data.teacherUid == request.auth.uid
+            );
+            allow write: if request.auth != null && request.auth.uid == studentId;
+          }
+        }
+
+        // リアルタイム同時閲覧・◎/？ステータス（プレゼンス）
+        match /presence/{userId} {
+          allow read: if request.auth != null;
+          allow write: if request.auth != null && request.auth.uid == userId;
+        }
+      }
+    }
+
+    // 共有ボックス（参加メンバー全員でリアルタイム同時共同編集）
+    match /sharedBoxes/{sharedId} {
+      allow create: if request.auth != null && request.resource.data.ownerUid == request.auth.uid;
+      allow get, list: if request.auth != null;
+      allow update, delete: if request.auth != null && (
+        resource.data.ownerUid == request.auth.uid ||
+        exists(/databases/$(database)/documents/sharedBoxes/$(sharedId)/members/$(request.auth.uid))
+      );
+
+      match /members/{memberId} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null && (
+          request.auth.uid == memberId ||
+          get(/databases/$(database)/documents/sharedBoxes/$(sharedId)).data.ownerUid == request.auth.uid
+        );
+      }
+
+      match /notes/{noteId} {
+        allow read, write: if request.auth != null && (
+          get(/databases/$(database)/documents/sharedBoxes/$(sharedId)).data.ownerUid == request.auth.uid ||
+          exists(/databases/$(database)/documents/sharedBoxes/$(sharedId)/members/$(request.auth.uid))
+        );
+
+        match /pages/{pageId} {
+          allow read, write: if request.auth != null && (
+            get(/databases/$(database)/documents/sharedBoxes/$(sharedId)).data.ownerUid == request.auth.uid ||
+            exists(/databases/$(database)/documents/sharedBoxes/$(sharedId)/members/$(request.auth.uid))
+          );
+        }
+
+        match /presence/{userId} {
+          allow read: if request.auth != null;
+          allow write: if request.auth != null && request.auth.uid == userId;
+        }
+      }
     }
   }
 }

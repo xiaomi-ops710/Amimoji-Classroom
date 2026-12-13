@@ -457,6 +457,30 @@
     }
 
     /**
+     * 指定フォルダのルートからの階層パス配列を取得（パンくずリスト用）
+     */
+    function getFolderPath(folderId, nodes = AppState.folders, trail = []) {
+      for (const node of nodes) {
+        const nextTrail = [...trail, node];
+        if (node.id === folderId) return nextTrail;
+        if (Array.isArray(node.children) && node.children.length > 0) {
+          const found = getFolderPath(folderId, node.children, nextTrail);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+
+    /**
+     * 指定フォルダおよび子孫フォルダ内のノート数をカウント
+     */
+    function countFolderNotes(folderNode) {
+      if (!folderNode) return 0;
+      const ids = collectDescendantFolderIds(folderNode);
+      return AppState.notes.filter((n) => ids.includes(n.folderId)).length;
+    }
+
+    /**
      * ノートIDからノートオブジェクトを取得
      * @param {string} noteId
      * @returns {Object|null}
@@ -570,12 +594,6 @@
       if (Step2Ui.isSyncing) return;
       Step2Ui.isSyncing = true;
 
-      const iconEl = document.getElementById('icon-cloud-sync');
-      if (iconEl) iconEl.classList.add('is-spinning');
-      if (typeof showStep6WaitOverlay === 'function' && AppState.systemOptions.showProcessingWait) {
-        showStep6WaitOverlay('クラウドと同期中...');
-      }
-
       setTimeout(() => {
         // 未同期ノートをクラウド同期済みに更新
         AppState.notes.forEach((n) => {
@@ -583,14 +601,8 @@
         });
         saveState();
 
-        if (iconEl) iconEl.classList.remove('is-spinning');
-        if (typeof hideStep6WaitOverlay === 'function') {
-          hideStep6WaitOverlay();
-        }
         Step2Ui.isSyncing = false;
-
         renderHomeView();
-        showSnackbar('クラウド同期が完了しました（すべてのノートが最新です）');
       }, 950);
     }
 
@@ -602,12 +614,12 @@
       const nowInfo = formatNowTimestamp(new Date());
       const dateKey = customDateKey || nowInfo.dateKey;
 
-      // 保存先フォルダ決定（カレンダーや無効フォルダ選択中はマイボックスへ）
+      // 保存先フォルダ決定（カレンダー・アーカイブ・クラス/共有ルートはマイボックスへ）
       let targetFolderId = AppState.selectedFolderId;
       const folderNode = findFolderById(targetFolderId);
-      if (!folderNode || folderNode.id === 'calendar' || folderNode.disabled) {
+      if (!folderNode || folderNode.id === 'calendar' || folderNode.disabled || folderNode.id === 'classbox' || folderNode.id === 'sharedbox') {
         targetFolderId = 'mybox';
-      } else if (folderNode.id === 'sharedbox') {
+      } else if (typeof window.v16CanCreateInFolder === 'function' && !window.v16CanCreateInFolder(targetFolderId)) {
         targetFolderId = 'mybox';
       }
 
@@ -620,15 +632,15 @@
         suffix += 1;
       }
 
-      const isShared = targetFolderId.startsWith('shared_');
       const newNote = {
         id: generateId('note'),
         title: finalTitle,
         folderId: targetFolderId,
         updatedAt: nowInfo.updatedAt,
         dateKey,
+        updatedMs: Date.now(),
         cloudSynced: true,
-        isSharedLesson: isShared,
+        isSharedLesson: targetFolderId.startsWith('shared_'),
         submitted: false,
         pages: [
           createEmptyPage({
@@ -639,14 +651,18 @@
         ],
       };
 
+      if (typeof window.v16PrepareNewNote === 'function') {
+        window.v16PrepareNewNote(newNote, targetFolderId);
+      }
+
       AppState.notes.unshift(newNote);
       saveState();
 
       renderHomeView();
-      showSnackbar(`新規ノート「${newNote.title}」を作成しました`, {
-        actionLabel: '開く',
-        onAction: () => openNoteEditor(newNote.id),
-      });
+      if (typeof window.v16PushNewBoxNote === 'function') {
+        window.v16PushNewBoxNote(newNote);
+      }
+      openNoteEditor(newNote.id);
     }
 
     /**
@@ -726,9 +742,10 @@
     function getFilteredSortedNotes() {
       const selectedId = AppState.selectedFolderId;
       const folderNode = findFolderById(selectedId);
-      const allowedFolderIds = folderNode ? collectDescendantFolderIds(folderNode) : [selectedId];
-
       const query = (AppState.homeUi.searchQuery || '').trim().toLowerCase();
+      const allowedFolderIds = query
+        ? (folderNode ? collectDescendantFolderIds(folderNode) : [selectedId])
+        : [selectedId];
 
       let list = AppState.notes.filter((note) => {
         if (!allowedFolderIds.includes(note.folderId)) return false;
@@ -915,11 +932,11 @@
       const container = document.getElementById('sidebar-folder-tree');
       if (!container) return;
 
-      const buildBranchHtml = (nodes, depth = 0) => {
+      const buildBranchHtml = (nodes, depth = 0, parentId = null) => {
         return nodes
           .map((node) => {
             const hasChildren = Array.isArray(node.children) && node.children.length > 0;
-            const showCaret = hasChildren || node.id === 'mybox' || node.id === 'classbox';
+            const showCaret = hasChildren || node.id === 'mybox' || node.id === 'classbox' || node.id === 'sharedbox';
             const isExpanded = AppState.expandedFolderIds.includes(node.id);
             const isSelected = AppState.selectedFolderId === node.id;
             const isDisabled = Boolean(node.disabled);
@@ -934,13 +951,24 @@
                  </button>`
               : `<span class="w-6 flex-shrink-0"></span>`;
 
-            const resolvedIcon =
-              depth > 0
-                ? 'folder'
-                : (node.id === 'mybox' || node.id === 'classbox' ? 'inbox' : (node.icon || 'folder'));
-            const iconClass = (isSelected && node.id === 'mybox') ? 'material-symbols-outlined v14-tray-filled' : 'material-symbols-outlined';
+            let resolvedIcon = node.icon || 'folder';
+            if (depth === 0) {
+              if (node.id === 'calendar') resolvedIcon = 'calendar_month';
+              else if (node.id === 'mybox' || node.id === 'classbox') resolvedIcon = 'inbox';
+              else if (node.id === 'sharedbox') resolvedIcon = 'folder_shared';
+              else if (node.id === 'past_classbox') resolvedIcon = 'archive';
+            } else if (parentId === 'classbox' || node.type === 'class') {
+              resolvedIcon = 'inbox';
+            } else if (parentId === 'sharedbox' || node.type === 'sharedbox-item') {
+              resolvedIcon = 'folder_shared';
+            } else {
+              resolvedIcon = 'folder';
+            }
+            const iconClass = (isSelected && (node.id === 'mybox' || (depth === 1 && parentId === 'classbox')))
+              ? 'material-symbols-outlined v14-tray-filled'
+              : 'material-symbols-outlined';
             const childrenHtml = hasChildren && isExpanded
-              ? `<div class="space-y-0.5">${buildBranchHtml(node.children, depth + 1)}</div>`
+              ? `<div class="space-y-0.5">${buildBranchHtml(node.children, depth + 1, node.id)}</div>`
               : '';
 
             return `
@@ -1046,6 +1074,8 @@
       const countEl = document.getElementById('box-note-count');
       if (!container) return;
 
+      const selectedId = AppState.selectedFolderId;
+      const currentFolder = findFolderById(selectedId);
       const notes = getFilteredSortedNotes();
       if (countEl) {
         countEl.textContent = `ノート数 : ${notes.length}`;
@@ -1065,6 +1095,7 @@
       const isGrid = AppState.homeUi.viewMode !== 'list';
       const isSelecting = Boolean(AppState.homeUi.selectionMode);
       const selectedSet = new Set(AppState.homeUi.selectedNoteIds || []);
+      const query = (AppState.homeUi.searchQuery || '').trim().toLowerCase();
 
       if (isGrid) {
         container.className = 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5 sm:gap-6 items-start';
@@ -1074,45 +1105,111 @@
 
       container.innerHTML = '';
 
-      // 先頭に必ず「新規ノート作成」カードを配置
-      const newCard = document.createElement('div');
-      if (isGrid) {
-        newCard.className = 'note-card-wrap flex flex-col items-center cursor-pointer group';
-        newCard.innerHTML = `
-          <div class="w-full flex items-center justify-center h-[156px]">
-            <div class="new-note-cover">
-              <div class="new-note-binding">
-                <span></span><span></span><span></span><span></span>
-              </div>
-              <span class="material-symbols-outlined" style="font-size: 42px; color: #B5242B; font-weight: 300;">add</span>
-            </div>
-          </div>
-          <div class="mt-2.5 text-center text-sm font-bold" style="color: var(--md-on-surface);">
-            新規ノート作成
-          </div>
-        `;
-      } else {
-        newCard.className = 'm3-card px-4 py-3 flex items-center gap-4 cursor-pointer hover:shadow-sm';
-        newCard.innerHTML = `
-          <div class="w-11 h-12 rounded-md border flex items-center justify-center flex-shrink-0 bg-white relative"
-               style="border-color: var(--md-outline-variant);">
-            <span class="material-symbols-outlined" style="font-size: 26px; color: #B5242B;">add</span>
-          </div>
-          <div class="flex-1 min-w-0">
-            <div class="text-sm font-bold">新規ノート作成</div>
-            <div class="text-xs" style="color: var(--md-on-surface-variant);">現在のボックスに新しいノートを追加します</div>
-          </div>
-          <span class="material-symbols-outlined" style="color: var(--md-primary);">chevron_right</span>
-        `;
+      // 新規ノート作成カードの出し分け（クラスボックス/共有ボックスルートや生徒権限クラス内では非表示）
+      let canCreateNew = selectedId !== 'classbox' && selectedId !== 'sharedbox' && selectedId !== 'past_classbox';
+      if (canCreateNew && typeof window.v16CanCreateInFolder === 'function') {
+        canCreateNew = window.v16CanCreateInFolder(selectedId);
       }
-      newCard.addEventListener('click', () => {
-        if (isSelecting) {
-          showSnackbar('選択モードを解除すると新規ノートを作成できます。');
-          return;
+
+      if (canCreateNew) {
+        const newCard = document.createElement('div');
+        if (isGrid) {
+          newCard.className = 'note-card-wrap flex flex-col items-center cursor-pointer group';
+          newCard.innerHTML = `
+            <div class="w-full flex items-center justify-center h-[156px]">
+              <div class="new-note-cover">
+                <div class="new-note-binding">
+                  <span></span><span></span><span></span><span></span>
+                </div>
+                <span class="material-symbols-outlined" style="font-size: 42px; color: #B5242B; font-weight: 300;">add</span>
+              </div>
+            </div>
+            <div class="mt-2.5 text-center text-sm font-bold" style="color: var(--md-on-surface);">
+              新規ノート作成
+            </div>
+          `;
+        } else {
+          newCard.className = 'm3-card px-4 py-3 flex items-center gap-4 cursor-pointer hover:shadow-sm';
+          newCard.innerHTML = `
+            <div class="w-11 h-12 rounded-md border flex items-center justify-center flex-shrink-0 bg-white relative"
+                 style="border-color: var(--md-outline-variant);">
+              <span class="material-symbols-outlined" style="font-size: 26px; color: #B5242B;">add</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-bold">新規ノート作成</div>
+              <div class="text-xs" style="color: var(--md-on-surface-variant);">現在のボックスに新しいノートを追加します</div>
+            </div>
+            <span class="material-symbols-outlined" style="color: var(--md-primary);">chevron_right</span>
+          `;
         }
-        createNewNote();
+        newCard.addEventListener('click', () => {
+          if (isSelecting) return;
+          createNewNote();
+        });
+        container.appendChild(newCard);
+      }
+
+      // 子フォルダカード描画（先頭付近、ノートより前に表示 — 本家 MetaMoji ClassRoom 準拠）
+      let childFolders = Array.isArray(currentFolder?.children) ? currentFolder.children : [];
+      if (query) {
+        childFolders = childFolders.filter((cf) => (cf.name || '').toLowerCase().includes(query));
+      }
+      childFolders.forEach((child) => {
+        const subCount = countFolderNotes(child);
+        const fCard = document.createElement('div');
+        fCard.dataset.folderCardId = child.id;
+        const escName = String(child.name || 'フォルダ').replace(/[<>&"]/g, '');
+        const metaDate = child.updatedAt ? `<div class="v16-folder-date">${child.updatedAt}</div>` : '';
+
+        if (isGrid) {
+          fCard.className = 'note-card-wrap v16-folder-card flex flex-col items-center cursor-pointer';
+          fCard.innerHTML = `
+            <div class="w-full flex items-center justify-center h-[124px]">
+              <div class="v16-folder-glyph" aria-hidden="true">
+                <svg viewBox="0 0 112 88" fill="none">
+                  <path d="M8 14C8 9.6 11.6 6 16 6H39.5C42.2 6 44.7 7.3 46.2 9.6L50 15.2C51.5 17.4 54 18.8 56.7 18.8H96C100.4 18.8 104 22.4 104 26.8V74C104 78.4 100.4 82 96 82H16C11.6 82 8 78.4 8 74V14Z"
+                        fill="#ECEEEF" stroke="#4D5462" stroke-width="2.4" stroke-linejoin="round" />
+                  <path d="M8 28C8 24.5 10.8 21.8 14.3 21.8H97.7C101.2 21.8 104 24.5 104 28"
+                        stroke="#4D5462" stroke-width="1.8" opacity="0.22" />
+                </svg>
+              </div>
+            </div>
+            <div class="mt-2 w-full px-1 text-center space-y-0.5">
+              <div class="text-xs sm:text-sm font-bold truncate" title="${escName}">${escName}</div>
+              <div class="v16-folder-count">${subCount}ノート</div>
+              ${metaDate}
+            </div>
+          `;
+        } else {
+          fCard.className = 'note-card-wrap v16-folder-card m3-card px-4 py-2.5 flex items-center gap-3.5 cursor-pointer';
+          fCard.innerHTML = `
+            <div class="w-12 h-12 flex items-center justify-center flex-shrink-0">
+              <span class="material-symbols-outlined" style="font-size: 32px; color: #4D5462;">folder</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-bold truncate">${escName}</div>
+              <div class="text-xs mt-0.5">
+                <span class="v16-folder-count font-semibold">${subCount}ノート</span>
+                ${child.updatedAt ? ` <span style="color:var(--md-on-surface-variant);">・ 更新: ${child.updatedAt}</span>` : ''}
+              </div>
+            </div>
+            <span class="material-symbols-outlined" style="color: var(--md-on-surface-variant);">chevron_right</span>
+          `;
+        }
+
+        fCard.addEventListener('click', () => {
+          const path = getFolderPath(child.id) || [];
+          path.forEach((anc) => {
+            if (!AppState.expandedFolderIds.includes(anc.id)) AppState.expandedFolderIds.push(anc.id);
+          });
+          AppState.selectedFolderId = child.id;
+          AppState.homeUi.selectionMode = false;
+          AppState.homeUi.selectedNoteIds = [];
+          saveState();
+          renderHomeView();
+        });
+        container.appendChild(fCard);
       });
-      container.appendChild(newCard);
 
       // 各ノートカード描画
       notes.forEach((note) => {
@@ -1136,6 +1233,19 @@
           ? `<span class="material-symbols-outlined v14-note-cloud flex-shrink-0" style="font-size: 19px; color: #5BA4DB;" title="クラウド同期済み">cloud_download</span>`
           : '';
 
+        const isSharedGroup = Boolean(note.boxKind === 'class' || note.boxKind === 'shared' || note.isClassNote || note.isSharedLesson);
+        const groupBadgeHtml = isSharedGroup
+          ? `<span class="v16-thumb-group-badge" title="${note.boxKind === 'shared' ? '共有ボックス（リアルタイム共同編集）' : 'クラスノート'}">
+               <span class="material-symbols-outlined">group</span>
+             </span>`
+          : '';
+
+        const creatorHtml = (note.boxKind === 'class' || note.isClassNote) && note.creatorName
+          ? `<div class="v16-note-creator">【教】${String(note.creatorName).replace(/[<>&"]/g, '')}</div>`
+          : (note.boxKind === 'shared' && note.creatorName
+              ? `<div class="v16-note-creator">共有: ${String(note.creatorName).replace(/[<>&"]/g, '')}</div>`
+              : '');
+
         const checkboxHtml = isSelecting
           ? `<div class="absolute top-2 left-2 z-10 w-6 h-6 rounded-full flex items-center justify-center shadow"
                   style="background-color: ${isChecked ? 'var(--md-primary)' : 'rgba(255,255,255,0.92)'}; border: 2px solid ${isChecked ? 'var(--md-primary)' : 'var(--md-outline)'}; color: #FFFFFF;">
@@ -1152,13 +1262,7 @@
               <div class="note-thumb-frame ${frameSizeClass}">
                 ${checkboxHtml}
                 <canvas class="block w-full h-full" data-thumb-canvas="${note.id}"></canvas>
-                ${note.isSharedLesson ? `
-                  <span class="absolute bottom-1.5 right-1.5 w-6 h-6 rounded-full flex items-center justify-center shadow-sm"
-                        style="background-color: color-mix(in srgb, var(--md-surface-container-lowest) 92%, transparent); color: var(--md-primary);"
-                        title="共有授業ノート">
-                    <span class="material-symbols-outlined" style="font-size: 15px;">groups</span>
-                  </span>
-                ` : ''}
+                ${groupBadgeHtml}
               </div>
             </div>
             <div class="mt-2 w-full px-1 text-center space-y-0.5">
@@ -1170,6 +1274,7 @@
                    style="${isLatest ? '' : 'color: var(--md-on-surface-variant);'}">
                 ${note.updatedAt || ''}
               </div>
+              ${creatorHtml}
               ${submittedBadgeHtml ? `<div class="pt-0.5 flex justify-center">${submittedBadgeHtml}</div>` : ''}
             </div>
           `;
@@ -1182,8 +1287,9 @@
                 ${isChecked ? '<span class="material-symbols-outlined" style="font-size: 16px;">check</span>' : ''}
               </div>
             ` : ''}
-            <div class="note-thumb-frame w-12 h-14 flex-shrink-0">
+            <div class="note-thumb-frame w-12 h-14 flex-shrink-0 relative">
               <canvas class="block w-full h-full" data-thumb-canvas="${note.id}"></canvas>
+              ${groupBadgeHtml}
             </div>
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-1.5">
@@ -1193,7 +1299,7 @@
               </div>
               <div class="text-xs mt-0.5 tabular-nums ${isLatest ? 'note-date-latest' : ''}"
                    style="${isLatest ? '' : 'color: var(--md-on-surface-variant);'}">
-                更新: ${note.updatedAt || ''}　・　${(note.pages || []).length}ページ
+                更新: ${note.updatedAt || ''}　・　${(note.pages || []).length}ページ${note.creatorName ? `　・　${note.boxKind === 'class' ? '【教】' : ''}${note.creatorName}` : ''}
               </div>
             </div>
             <span class="material-symbols-outlined" style="color: var(--md-on-surface-variant);">chevron_right</span>
@@ -1223,8 +1329,8 @@
         drawNoteThumbnail(canvasEl, note);
       });
 
-      // 検索結果が0件のときの案内メッセージ
-      if (notes.length === 0 && (AppState.homeUi.searchQuery || '').trim() !== '') {
+      // 空状態または検索結果が0件のときの案内メッセージ
+      if (notes.length === 0 && childFolders.length === 0 && query !== '') {
         const emptyMsg = document.createElement('div');
         emptyMsg.className = 'col-span-full py-10 text-center text-sm';
         emptyMsg.style.color = 'var(--md-on-surface-variant)';
@@ -1385,12 +1491,52 @@
         return;
       }
 
-      // ボックス見出し更新
-      const folderNode = findFolderById(AppState.selectedFolderId) || { name: 'マイボックス', icon: 'inbox' };
+      // ボックス見出し更新（パンくずリスト対応）
+      const pathNodes = getFolderPath(AppState.selectedFolderId) || [findFolderById('mybox') || { id: 'mybox', name: 'マイボックス', icon: 'inbox' }];
+      const rootNode = pathNodes[0];
+      const folderNode = pathNodes[pathNodes.length - 1];
       const titleEl = document.getElementById('box-header-title');
       const iconEl = document.getElementById('box-header-icon');
-      if (titleEl) titleEl.textContent = folderNode.name;
-      if (iconEl) iconEl.textContent = folderNode.icon || 'folder';
+      if (iconEl) {
+        let hIco = rootNode.icon || 'inbox';
+        if (rootNode.id === 'mybox' || rootNode.id === 'classbox') hIco = 'inbox';
+        else if (rootNode.id === 'sharedbox') hIco = 'folder_shared';
+        else if (rootNode.id === 'past_classbox') hIco = 'archive';
+        iconEl.textContent = hIco;
+      }
+      if (titleEl) {
+        titleEl.innerHTML = '';
+        pathNodes.forEach((node, idx) => {
+          if (idx > 0) {
+            const sep = document.createElement('span');
+            sep.className = 'v16-crumb-sep';
+            sep.textContent = '>';
+            titleEl.appendChild(sep);
+          }
+          if (idx < pathNodes.length - 1) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'v16-crumb-link';
+            btn.textContent = node.name;
+            btn.addEventListener('click', () => {
+              AppState.selectedFolderId = node.id;
+              AppState.homeUi.selectionMode = false;
+              AppState.homeUi.selectedNoteIds = [];
+              saveState();
+              renderHomeView();
+            });
+            titleEl.appendChild(btn);
+          } else {
+            const cur = document.createElement('span');
+            cur.className = 'v16-crumb-current';
+            cur.textContent = node.name;
+            titleEl.appendChild(cur);
+          }
+        });
+      }
+      if (typeof window.v16SyncHomeHeaderControls === 'function') {
+        window.v16SyncHomeHeaderControls(pathNodes, folderNode);
+      }
 
       // 表示モードセグメント同期
       document.querySelectorAll('#home-viewmode-segment [data-view-mode]').forEach((btn) => {
